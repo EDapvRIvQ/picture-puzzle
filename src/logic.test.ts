@@ -3,6 +3,7 @@ import { pieceEdges } from "./edges";
 import { describeLayout, LAYOUTS, layoutForCount, stepCount } from "./layouts";
 import { photosFromFileList, scanNote } from "./photos";
 import { mulberry32 } from "./random";
+import { formatClock, scorePuzzle, totalsByName, type ScoreEntry } from "./score";
 import { isSolved, mixTiles, neighborIndexes, slideDirection, slideTile, solvedTiles } from "./sliding";
 
 describe("layouts", () => {
@@ -62,6 +63,45 @@ describe("jigsaw edges", () => {
         }
       }
     }
+  });
+});
+
+function entry(name: string, score: number, savedAt: number): ScoreEntry {
+  return {
+    id: `${name}-${savedAt}`,
+    name,
+    score,
+    kind: "jigsaw",
+    pieceCount: 4,
+    moves: 4,
+    elapsedMs: 30_000,
+    savedAt,
+  };
+}
+
+describe("scores", () => {
+  it("gives a bigger puzzle a higher score and never drops below the base", () => {
+    const small = scorePuzzle({ pieceCount: 4, kind: "jigsaw", moves: 100, elapsedMs: 600_000 });
+    const big = scorePuzzle({ pieceCount: 9, kind: "jigsaw", moves: 100, elapsedMs: 600_000 });
+    expect(small).toBe(400);
+    expect(big).toBe(900);
+    expect(small).toBeGreaterThanOrEqual(400);
+    expect(big).toBeGreaterThanOrEqual(900);
+  });
+
+  it("rewards fewer moves and a faster finish", () => {
+    const careful = scorePuzzle({ pieceCount: 4, kind: "jigsaw", moves: 4, elapsedMs: 30_000 });
+    const messy = scorePuzzle({ pieceCount: 4, kind: "jigsaw", moves: 12, elapsedMs: 30_000 });
+    const slow = scorePuzzle({ pieceCount: 4, kind: "jigsaw", moves: 4, elapsedMs: 120_000 });
+    expect(careful).toBeGreaterThan(messy);
+    expect(careful).toBeGreaterThan(slow);
+  });
+
+  it("adds stars and points for the same name across games", () => {
+    const totals = totalsByName([entry("Sam", 400, 1), entry("sam", 900, 2), entry("Ada", 1600, 3)]);
+    expect(totals.map((total) => total.name)).toEqual(["Ada", "sam"]);
+    expect(totals[1]).toEqual({ name: "sam", stars: 2, points: 1300 });
+    expect(formatClock(65_000)).toBe("1:05");
   });
 });
 

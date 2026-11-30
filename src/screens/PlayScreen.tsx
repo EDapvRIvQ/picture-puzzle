@@ -6,11 +6,12 @@ import { SoundButton } from "../components/SoundButton";
 import { buildJigsaw } from "../jigsaw";
 import { describeLayout, type Layout } from "../layouts";
 import { pictureDataUrl, type Picture } from "../picture";
+import { createScoreId, formatClock, scorePuzzle } from "../score";
 import { downloadCanvas, renderSheet } from "../sheet";
 import { mixTiles } from "../sliding";
 import { playTone } from "../sound";
 import type { JigsawProgress, SavedGame } from "../storage";
-import { saveGame } from "../storage";
+import { addScore, saveGame, updateScoreName } from "../storage";
 import type { PuzzleKind } from "../types";
 import { assertNever } from "../types";
 
@@ -20,11 +21,14 @@ type PlayScreenProps = {
   layout: Layout;
   seed: number;
   resume: SavedGame | null;
+  playerName: string;
+  onPlayerName: (name: string) => void;
   soundOn: boolean;
   onToggleSound: () => void;
   onNewPicture: () => void;
   onChangeCount: () => void;
   onPlayAgain: () => void;
+  onScoreboard: () => void;
 };
 
 export function PlayScreen({
@@ -33,11 +37,14 @@ export function PlayScreen({
   layout,
   seed,
   resume,
+  playerName,
+  onPlayerName,
   soundOn,
   onToggleSound,
   onNewPicture,
   onChangeCount,
   onPlayAgain,
+  onScoreboard,
 }: PlayScreenProps) {
   const dataUrl = useMemo(() => pictureDataUrl(picture), [picture]);
   const jigsaw = useMemo(
@@ -53,26 +60,59 @@ export function PlayScreen({
   const freshJigsaw: JigsawProgress =
     resumeMatches && resume.jigsaw ? resume.jigsaw : { placed: [], tray: jigsaw?.tray ?? [] };
   const freshTiles = resumeMatches && resume.sliding ? resume.sliding.tiles : (startingTiles ?? []);
+  const resumedMoves = resumeMatches ? (resume.moves ?? 0) : 0;
+  const resumedElapsed = resumeMatches ? (resume.elapsedMs ?? 0) : 0;
+  const resumedScoreId = resumeMatches ? (resume.scoreId ?? null) : null;
 
   const [jigsawProgress, setJigsawProgress] = useState<JigsawProgress>(freshJigsaw);
   const [slidingTiles, setSlidingTiles] = useState<number[]>(freshTiles);
   const [won, setWon] = useState(resumeMatches ? resume.won : false);
+  const [moves, setMoves] = useState(resumedMoves);
+  const [elapsedMs, setElapsedMs] = useState(resumedElapsed);
+  const [scoreId, setScoreId] = useState<string | null>(resumedScoreId);
+  const [saveRequest, setSaveRequest] = useState(0);
   const [sessionSeed, setSessionSeed] = useState(seed);
   if (sessionSeed !== seed) {
     setSessionSeed(seed);
     setJigsawProgress(freshJigsaw);
     setSlidingTiles(freshTiles);
     setWon(resumeMatches ? resume.won : false);
+    setMoves(resumedMoves);
+    setElapsedMs(resumedElapsed);
+    setScoreId(resumedScoreId);
+    setSaveRequest(0);
   }
   const celebrated = useRef(resumeMatches && resume.won);
+  const freshWin = useRef(false);
+  const recording = useRef(false);
   const seenSeed = useRef(seed);
+  const originRef = useRef<number | null>(null);
+  const elapsedRef = useRef(elapsedMs);
+  const movesRef = useRef(moves);
+  const wonRef = useRef(won);
+  const scoredName = useRef<string | null>(null);
+  const resultRef = useRef<{ moves: number; elapsedMs: number } | null>(
+    resumeMatches && resume.won ? { moves: resumedMoves, elapsedMs: resumedElapsed } : null,
+  );
   if (seenSeed.current !== seed) {
     seenSeed.current = seed;
     celebrated.current = resumeMatches && resume.won;
+    freshWin.current = false;
+    recording.current = false;
+    scoredName.current = null;
+    resultRef.current = resumeMatches && resume.won ? { moves: resumedMoves, elapsedMs: resumedElapsed } : null;
   }
   const [notice, setNotice] = useState<string | null>(null);
   const [printUrl, setPrintUrl] = useState<string | null>(null);
   const [printNonce, setPrintNonce] = useState(0);
+  elapsedRef.current = elapsedMs;
+  movesRef.current = moves;
+  wonRef.current = won;
+
+  const trimmedName = playerName.trim();
+  const shownMoves = resultRef.current?.moves ?? moves;
+  const shownElapsed = resultRef.current?.elapsedMs ?? elapsedMs;
+  const points = scorePuzzle({ pieceCount: layout.count, kind, moves: shownMoves, elapsedMs: shownElapsed });
 
   const latestGame = useRef<SavedGame | null>(null);
   latestGame.current = {
@@ -84,6 +124,10 @@ export function PlayScreen({
     rows: layout.rows,
     seed,
     won,
+    moves,
+    elapsedMs,
+    ...(trimmedName ? { playerName: trimmedName } : {}),
+    ...(scoreId ? { scoreId } : {}),
     ...(kind === "jigsaw" ? { jigsaw: jigsawProgress } : { sliding: { tiles: slidingTiles } }),
   };
 
@@ -96,7 +140,7 @@ export function PlayScreen({
       });
     }, 200);
     return () => window.clearTimeout(timeout);
-  }, [dataUrl, jigsawProgress, kind, layout.cols, layout.rows, picture.name, seed, slidingTiles, won]);
+  }, [dataUrl, elapsedMs, jigsawProgress, kind, layout.cols, layout.rows, moves, picture.name, scoreId, seed, slidingTiles, trimmedName, won]);
 
   useEffect(() => {
     return () => {
@@ -105,6 +149,50 @@ export function PlayScreen({
       void saveGame(game).catch(() => undefined);
     };
   }, []);
+
+  useEffect(() => {
+    if (won) return;
+    const origin = Date.now() - elapsedRef.current;
+    originRef.current = origin;
+    const id = window.setInterval(() => {
+      setElapsedMs(Date.now() - origin);
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [sessionSeed, won]);
+
+  useEffect(() => {
+    if (!won || scoreId || recording.current) return;
+    if (!freshWin.current && saveRequest === 0) return;
+    if (!trimmedName) return;
+    recording.current = true;
+    const id = createScoreId();
+    const movesAtWin = resultRef.current?.moves ?? movesRef.current;
+    const elapsedAtWin = resultRef.current?.elapsedMs ?? elapsedRef.current;
+    const entry = {
+      id,
+      name: trimmedName,
+      score: scorePuzzle({ pieceCount: layout.count, kind, moves: movesAtWin, elapsedMs: elapsedAtWin }),
+      kind,
+      pieceCount: layout.count,
+      moves: movesAtWin,
+      elapsedMs: elapsedAtWin,
+      savedAt: Date.now(),
+    };
+    scoredName.current = trimmedName;
+    setScoreId(id);
+    void addScore(entry).catch(() => {
+      recording.current = false;
+      scoredName.current = null;
+      setScoreId(null);
+      setNotice("The star and points could not be saved.");
+    });
+  }, [kind, layout.count, saveRequest, scoreId, trimmedName, won]);
+
+  useEffect(() => {
+    if (!scoreId || !trimmedName || scoredName.current === trimmedName) return;
+    scoredName.current = trimmedName;
+    void updateScoreName(scoreId, trimmedName).catch(() => undefined);
+  }, [scoreId, trimmedName]);
 
   const sheet = () =>
     renderSheet({
@@ -128,7 +216,16 @@ export function PlayScreen({
     go();
   };
 
-  const onSave = () => {
+  const onSaveProgress = () => {
+    const game = latestGame.current;
+    if (!game) return;
+    setNotice("Saving your progress…");
+    void saveGame(game)
+      .then(() => setNotice("Progress saved. You can continue this puzzle later."))
+      .catch(() => setNotice("This puzzle could not be saved on the computer."));
+  };
+
+  const onSavePicture = () => {
     setNotice("Saving the piece picture…");
     void downloadCanvas(sheet(), "picture-puzzle.png")
       .then(() => setNotice("Saved a picture of the pieces."))
@@ -143,8 +240,24 @@ export function PlayScreen({
   const celebrate = () => {
     if (celebrated.current) return;
     celebrated.current = true;
+    freshWin.current = true;
+    const elapsedAtWin = originRef.current !== null ? Date.now() - originRef.current : elapsedRef.current;
+    resultRef.current = { moves: movesRef.current, elapsedMs: elapsedAtWin };
+    setElapsedMs(elapsedAtWin);
     setWon(true);
     playTone("win", soundOn);
+  };
+
+  const onName = (value: string) => {
+    onPlayerName(value.slice(0, 24));
+  };
+
+  const keepScore = () => {
+    if (!trimmedName) {
+      setNotice("Type your name to keep this star and these points.");
+      return;
+    }
+    setSaveRequest((value) => value + 1);
   };
 
   const placedCount = jigsawProgress.placed.length;
@@ -164,8 +277,11 @@ export function PlayScreen({
         <h1 tabIndex={-1}>{kind === "jigsaw" ? "Jigsaw" : "Sliding"}</h1>
         <div className="header-actions">
           <SoundButton on={soundOn} onToggle={onToggleSound} />
-          <button type="button" className="header-button" onClick={onSave}>
-            Save
+          <button type="button" className="header-button" onClick={onSaveProgress}>
+            Save progress
+          </button>
+          <button type="button" className="header-button" onClick={onSavePicture}>
+            Save picture
           </button>
           <button type="button" className="header-button" onClick={onPrint}>
             Print
@@ -180,7 +296,27 @@ export function PlayScreen({
       {won ? (
         <section className="win-banner">
           <h2>You did it!</h2>
+          <p className="star-line">
+            <span aria-hidden="true">★</span> 1 star
+          </p>
+          <p>
+            {points.toLocaleString()} points · {shownMoves} {shownMoves === 1 ? "move" : "moves"} · {formatClock(shownElapsed)}
+          </p>
+          <NameField name={playerName} onName={onName} />
+          {scoreId ? (
+            <p>Saved for {trimmedName}. Stars and points stay on this computer.</p>
+          ) : (
+            <p>Type your name to keep this star and these points.</p>
+          )}
           <div className="win-actions">
+            {scoreId ? null : (
+              <button type="button" className="action light" onClick={keepScore}>
+                Save star and points
+              </button>
+            )}
+            <button type="button" className="action light" onClick={() => void leave(onScoreboard)}>
+              Scoreboard
+            </button>
             <button type="button" className="action light" onClick={onPlayAgain}>
               Play again
             </button>
@@ -196,8 +332,14 @@ export function PlayScreen({
       <div className="play-layout">
         <aside className="guide">
           <img src={dataUrl} alt="Guide showing the whole photo" />
-          <p>{progress}</p>
-          <p className="hint">{describeLayout(layout)}</p>
+          <div>
+            <p>{progress}</p>
+            <p className="hint">
+              {formatClock(shownElapsed)} · {shownMoves} {shownMoves === 1 ? "move" : "moves"}
+            </p>
+            <p className="hint">{describeLayout(layout)}</p>
+            {won ? null : <NameField name={playerName} onName={onName} />}
+          </div>
         </aside>
         {kind === "jigsaw" && jigsaw ? (
           <JigsawBoard
@@ -208,6 +350,10 @@ export function PlayScreen({
             initial={freshJigsaw}
             soundOn={soundOn}
             onChange={setJigsawProgress}
+            onMove={() => {
+              if (wonRef.current) return;
+              setMoves((count) => count + 1);
+            }}
             onWin={celebrate}
           />
         ) : null}
@@ -221,6 +367,10 @@ export function PlayScreen({
             initialTiles={freshTiles}
             soundOn={soundOn}
             onChange={setSlidingTiles}
+            onMove={() => {
+              if (wonRef.current) return;
+              setMoves((count) => count + 1);
+            }}
             onWin={celebrate}
           />
         ) : null}
@@ -240,5 +390,20 @@ export function PlayScreen({
           )
         : null}
     </div>
+  );
+}
+
+function NameField({ name, onName }: { name: string; onName: (name: string) => void }) {
+  return (
+    <label className="name-field">
+      Your name
+      <input
+        value={name}
+        maxLength={24}
+        autoComplete="nickname"
+        aria-label="Your name"
+        onChange={(event) => onName(event.target.value)}
+      />
+    </label>
   );
 }

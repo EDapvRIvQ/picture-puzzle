@@ -8,8 +8,9 @@ import { drawSamplePicture } from "./sample";
 import { GalleryScreen } from "./screens/GalleryScreen";
 import { HomeScreen } from "./screens/HomeScreen";
 import { PlayScreen } from "./screens/PlayScreen";
+import { ScoreboardScreen } from "./screens/ScoreboardScreen";
 import { SetupScreen } from "./screens/SetupScreen";
-import { clearGame, loadGame, type SavedGame } from "./storage";
+import { clearGame, loadGame, loadPlayerName, savePlayerName, type SavedGame } from "./storage";
 import type { PuzzleKind } from "./types";
 import { assertNever } from "./types";
 
@@ -17,6 +18,7 @@ const SOUND_KEY = "picture-puzzle-sound";
 
 type Screen =
   | { name: "home" }
+  | { name: "scores" }
   | { name: "gallery"; photos: PhotoFile[]; note: string | null }
   | { name: "setup"; picture: Picture }
   | {
@@ -42,6 +44,7 @@ export function App() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [saved, setSaved] = useState<SavedGame | null>(null);
+  const [playerName, setPlayerName] = useState(loadPlayerName);
 
   useEffect(() => {
     try {
@@ -50,6 +53,10 @@ export function App() {
       // The sound choice can stay in memory when storage is blocked.
     }
   }, [soundOn]);
+
+  useEffect(() => {
+    savePlayerName(playerName);
+  }, [playerName]);
 
   const refreshSaved = useCallback(() => {
     void loadGame()
@@ -136,6 +143,8 @@ export function App() {
     return (
       <HomeScreen
         saved={saved}
+        playerName={playerName}
+        onPlayerName={setPlayerName}
         busy={busy}
         error={error}
         onCamera={() => void onCamera()}
@@ -144,8 +153,13 @@ export function App() {
         onSample={onSample}
         onContinue={() => void onContinue()}
         onForget={onForget}
+        onScoreboard={() => setScreen({ name: "scores" })}
       />
     );
+  }
+
+  if (screen.name === "scores") {
+    return <ScoreboardScreen onBack={() => setScreen({ name: "home" })} />;
   }
 
   if (screen.name === "gallery") {
@@ -188,10 +202,13 @@ export function App() {
         layout={screen.layout}
         seed={screen.seed}
         resume={screen.resume}
+        playerName={playerName}
+        onPlayerName={setPlayerName}
         soundOn={soundOn}
         onToggleSound={() => setSoundOn((value) => !value)}
         onNewPicture={() => setScreen({ name: "home" })}
         onChangeCount={() => setScreen({ name: "setup", picture: screen.picture })}
+        onScoreboard={() => setScreen({ name: "scores" })}
         onPlayAgain={() =>
           setScreen({
             name: "play",

@@ -1,9 +1,12 @@
 import { useEffect, useState } from "react";
 import { canPickDirectory } from "../photos";
-import type { SavedGame } from "../storage";
+import { totalsByName, type PlayerTotal } from "../score";
+import { listScores, type SavedGame } from "../storage";
 
 type HomeScreenProps = {
   saved: SavedGame | null;
+  playerName: string;
+  onPlayerName: (name: string) => void;
   busy: string | null;
   error: string | null;
   onCamera: () => void;
@@ -12,10 +15,13 @@ type HomeScreenProps = {
   onSample: () => void;
   onContinue: () => void;
   onForget: () => void;
+  onScoreboard: () => void;
 };
 
 export function HomeScreen({
   saved,
+  playerName,
+  onPlayerName,
   busy,
   error,
   onCamera,
@@ -24,9 +30,18 @@ export function HomeScreen({
   onSample,
   onContinue,
   onForget,
+  onScoreboard,
 }: HomeScreenProps) {
   const folderSupported = canPickDirectory();
   const [folderInput, setFolderInput] = useState<HTMLInputElement | null>(null);
+  const [totals, setTotals] = useState<PlayerTotal[]>([]);
+  const mine = totals.find((total) => total.name.toLocaleLowerCase() === playerName.trim().toLocaleLowerCase());
+
+  useEffect(() => {
+    void listScores()
+      .then((rows) => setTotals(totalsByName(rows)))
+      .catch(() => setTotals([]));
+  }, []);
 
   useEffect(() => {
     if (!folderInput) return;
@@ -41,6 +56,22 @@ export function HomeScreen({
         <h1 tabIndex={-1}>Picture puzzle</h1>
         <p className="lede">Pick a photo from a camera card and turn it into a puzzle.</p>
       </header>
+      <section className="continue-card">
+        <label className="name-field">
+          Your name
+          <input
+            value={playerName}
+            maxLength={24}
+            autoComplete="nickname"
+            aria-label="Your name"
+            onChange={(event) => onPlayerName(event.target.value.slice(0, 24))}
+          />
+        </label>
+        <p>{mine ? <PlayerLine total={mine} /> : "Finish a puzzle to earn a star and points."}</p>
+        <button type="button" className="action" onClick={onScoreboard}>
+          Scoreboard
+        </button>
+      </section>
       {error ? (
         <p className="error-banner" role="alert">
           {error}
@@ -55,8 +86,9 @@ export function HomeScreen({
         <section className="continue-card">
           <h2>Continue your puzzle</h2>
           <p>
+            {saved.playerName ? `${saved.playerName} · ` : ""}
             {saved.kind === "jigsaw" ? "Jigsaw" : "Sliding"} · {saved.cols * saved.rows} pieces
-            {saved.won ? " · finished" : ""}
+            {saved.won ? " · finished" : " · in progress"}
           </p>
           <div className="win-actions">
             <button type="button" className="action primary" onClick={onContinue}>
@@ -118,11 +150,21 @@ export function HomeScreen({
       <details className="grownups">
         <summary>For grown-ups</summary>
         <p>
-          Photos stay on this computer and are not uploaded. The camera card is only read, never changed. A puzzle you
-          start is saved here so it can be continued. Save downloads a picture of the pieces, and Print sends that
-          picture to a printer.
+          Photos stay on this computer and are not uploaded. The camera card is only read, never changed. Save progress
+          keeps the puzzle, the name, the clock, and the moves so it can be continued. Stars and points for each name
+          stay on this computer too. Save picture downloads a picture of the pieces, and Print sends that picture to a
+          printer.
         </p>
       </details>
     </div>
+  );
+}
+
+function PlayerLine({ total }: { total: PlayerTotal }) {
+  const stars = total.stars === 1 ? "1 star" : `${total.stars} stars`;
+  return (
+    <>
+      {total.name} has {stars} and {total.points.toLocaleString()} points.
+    </>
   );
 }

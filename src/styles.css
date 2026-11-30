@@ -473,6 +473,65 @@ label.action {
   color: white;
 }
 
+.name-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 12px;
+  font-weight: 700;
+  max-width: 24rem;
+}
+
+.name-field input {
+  font: inherit;
+  font-size: 1.3rem;
+  min-height: 56px;
+  border-radius: 14px;
+  border: 3px solid #ead8c2;
+  padding: 8px 12px;
+  background: #fffaf3;
+  color: #2c2118;
+}
+
+.star-line {
+  font-size: 1.8rem;
+  font-weight: 700;
+  margin: 6px 0;
+}
+
+.score-list {
+  list-style: none;
+  padding: 0;
+  margin: 16px 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.score-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  background: #fffaf3;
+  border-radius: 16px;
+  padding: 14px 16px;
+  box-shadow: 0 6px 0 #ead8c2;
+  font-weight: 700;
+}
+
+.recent-scores {
+  margin-top: 28px;
+}
+
+.recent-scores h2 {
+  font-size: 1.4rem;
+}
+
+.continue-card .action {
+  margin-top: 8px;
+}
+
 .win-banner .win-actions {
   margin-top: 10px;
 }

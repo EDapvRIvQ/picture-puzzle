@@ -1,0 +1,66 @@
+import type { PuzzleKind } from "./types";
+
+export type ScoreInput = {
+  pieceCount: number;
+  kind: PuzzleKind;
+  moves: number;
+  elapsedMs: number;
+};
+
+export type ScoreEntry = {
+  id: string;
+  name: string;
+  score: number;
+  kind: PuzzleKind;
+  pieceCount: number;
+  moves: number;
+  elapsedMs: number;
+  savedAt: number;
+};
+
+export type PlayerTotal = {
+  name: string;
+  stars: number;
+  points: number;
+};
+
+const TIME_BONUS_SECONDS = 300;
+
+export function scorePuzzle({ pieceCount, kind, moves, elapsedMs }: ScoreInput): number {
+  const base = pieceCount * 100;
+  const targetMoves = kind === "jigsaw" ? pieceCount : pieceCount * 2;
+  const moveBonus = Math.max(0, targetMoves * 2 - moves) * 10;
+  const seconds = Math.max(0, Math.floor(elapsedMs / 1000));
+  const timeBonus = Math.max(0, TIME_BONUS_SECONDS - seconds);
+  return base + moveBonus + timeBonus;
+}
+
+export function formatClock(elapsedMs: number): string {
+  const total = Math.max(0, Math.floor(elapsedMs / 1000));
+  const minutes = Math.floor(total / 60);
+  const seconds = total % 60;
+  return `${minutes}:${seconds.toString().padStart(2, "0")}`;
+}
+
+export function totalsByName(entries: ScoreEntry[]): PlayerTotal[] {
+  const grouped = new Map<string, PlayerTotal>();
+  const ordered = [...entries].sort((a, b) => a.savedAt - b.savedAt);
+  for (const entry of ordered) {
+    const name = entry.name.trim();
+    if (!name) continue;
+    const key = name.toLocaleLowerCase();
+    const current = grouped.get(key) ?? { name, stars: 0, points: 0 };
+    current.name = name;
+    current.stars += 1;
+    current.points += entry.score;
+    grouped.set(key, current);
+  }
+  return [...grouped.values()].sort(
+    (a, b) => b.points - a.points || b.stars - a.stars || a.name.localeCompare(b.name),
+  );
+}
+
+export function createScoreId(): string {
+  if (typeof crypto !== "undefined" && "randomUUID" in crypto) return crypto.randomUUID();
+  return `score-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+}

@@ -10,6 +10,7 @@ type SlidingBoardProps = {
   initialTiles: number[];
   soundOn: boolean;
   onChange: (tiles: number[]) => void;
+  onMove: () => void;
   onWin: () => void;
 };
 
@@ -21,15 +22,20 @@ export function SlidingBoard({
   initialTiles,
   soundOn,
   onChange,
+  onMove,
   onWin,
 }: SlidingBoardProps) {
   const [tiles, setTiles] = useState(initialTiles);
   const [boardSize, setBoardSize] = useState({ width: 640, height: 420 });
   const frameRef = useRef<HTMLDivElement>(null);
+  const tilesRef = useRef(tiles);
+  tilesRef.current = tiles;
   const onChangeRef = useRef(onChange);
+  const onMoveRef = useRef(onMove);
   const onWinRef = useRef(onWin);
   const soundRef = useRef(soundOn);
   onChangeRef.current = onChange;
+  onMoveRef.current = onMove;
   onWinRef.current = onWin;
   soundRef.current = soundOn;
   const wonRef = useRef(false);
@@ -62,13 +68,16 @@ export function SlidingBoard({
     }
   }, [tiles]);
 
+  const applySlide = (next: number[] | null) => {
+    if (!next) return;
+    tilesRef.current = next;
+    playTone("slide", soundRef.current);
+    onMoveRef.current();
+    setTiles(next);
+  };
+
   const move = (index: number) => {
-    setTiles((current) => {
-      const next = slideTile(current, index, cols, rows);
-      if (!next) return current;
-      playTone("slide", soundRef.current);
-      return next;
-    });
+    applySlide(slideTile(tilesRef.current, index, cols, rows));
   };
 
   const onKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
@@ -81,12 +90,7 @@ export function SlidingBoard({
     const direction = directionByKey[event.key];
     if (!direction) return;
     event.preventDefault();
-    setTiles((current) => {
-      const next = slideDirection(current, direction, cols, rows);
-      if (!next) return current;
-      playTone("slide", soundRef.current);
-      return next;
-    });
+    applySlide(slideDirection(tilesRef.current, direction, cols, rows));
   };
 
   const empty = tiles.indexOf(EMPTY);

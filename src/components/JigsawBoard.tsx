@@ -10,6 +10,7 @@ type JigsawBoardProps = {
   initial: JigsawProgress;
   soundOn: boolean;
   onChange: (progress: JigsawProgress) => void;
+  onMove: () => void;
   onWin: () => void;
 };
 
@@ -22,7 +23,7 @@ type Drag = {
   height: number;
 };
 
-export function JigsawBoard({ pieces, cols, rows, initial, soundOn, onChange, onWin }: JigsawBoardProps) {
+export function JigsawBoard({ pieces, cols, rows, initial, soundOn, onChange, onMove, onWin }: JigsawBoardProps) {
   const [placed, setPlaced] = useState<number[]>(initial.placed);
   const [tray, setTray] = useState<number[]>(initial.tray);
   const [draggingId, setDraggingId] = useState<number | null>(null);
@@ -35,11 +36,13 @@ export function JigsawBoard({ pieces, cols, rows, initial, soundOn, onChange, on
   const placedRef = useRef(placed);
   const trayRef = useRef(tray);
   const onChangeRef = useRef(onChange);
+  const onMoveRef = useRef(onMove);
   const onWinRef = useRef(onWin);
   const soundRef = useRef(soundOn);
   placedRef.current = placed;
   trayRef.current = tray;
   onChangeRef.current = onChange;
+  onMoveRef.current = onMove;
   onWinRef.current = onWin;
   soundRef.current = soundOn;
 
@@ -98,7 +101,10 @@ export function JigsawBoard({ pieces, cols, rows, initial, soundOn, onChange, on
     const finish = (event: PointerEvent) => {
       const drag = dragRef.current;
       if (!drag || event.pointerId !== drag.pointerId) return;
+      const cancelled = event.type === "pointercancel";
       hideFloater();
+      if (cancelled) return;
+      onMoveRef.current();
       const slot = document.querySelector(`[data-slot="${drag.id}"]`);
       if (!(slot instanceof HTMLElement)) return;
       const rect = slot.getBoundingClientRect();
