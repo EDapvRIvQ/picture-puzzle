@@ -1,0 +1,99 @@
+import { describe, expect, it } from "vitest";
+import { pieceEdges } from "./edges";
+import { describeLayout, LAYOUTS, layoutForCount, stepCount } from "./layouts";
+import { photosFromFileList, scanNote } from "./photos";
+import { mulberry32 } from "./random";
+import { isSolved, mixTiles, neighborIndexes, slideDirection, slideTile, solvedTiles } from "./sliding";
+
+describe("layouts", () => {
+  it("offers grids from 4 through 100 pieces", () => {
+    expect(LAYOUTS[0]?.count).toBe(4);
+    expect(LAYOUTS.at(-1)?.count).toBe(100);
+    expect(layoutForCount(100)).toEqual({ cols: 10, rows: 10, count: 100 });
+    expect(layoutForCount(12)).toEqual({ cols: 4, rows: 3, count: 12 });
+    expect(LAYOUTS.every((layout) => layout.count <= 100 && layout.cols >= 2 && layout.rows >= 2)).toBe(true);
+    expect(LAYOUTS.some((layout) => layout.count === 7)).toBe(false);
+  });
+
+  it("steps through real counts and describes them", () => {
+    expect(stepCount(4, 1)).toBe(6);
+    expect(stepCount(4, -1)).toBe(4);
+    expect(stepCount(100, 1)).toBe(100);
+    expect(describeLayout(layoutForCount(12))).toBe("12 pieces, 4 across and 3 down");
+  });
+});
+
+describe("camera card files", () => {
+  it("keeps JPEG photos, prefers DCIM, and skips HEIC", () => {
+    const inCard = new File(["a"], "IMG_0001.JPG", { type: "image/jpeg", lastModified: 20 });
+    const outside = new File(["b"], "IMG_0002.JPG", { type: "image/jpeg", lastModified: 50 });
+    const heic = new File(["c"], "IMG_0003.HEIC", { type: "image/heic", lastModified: 80 });
+    Object.defineProperty(inCard, "webkitRelativePath", { value: "DCIM/100CANON/IMG_0001.JPG" });
+    Object.defineProperty(outside, "webkitRelativePath", { value: "MISC/IMG_0002.JPG" });
+    const scan = photosFromFileList([outside, heic, inCard]);
+    expect(scan.photos.map((photo) => photo.name)).toEqual(["IMG_0001.JPG", "IMG_0002.JPG"]);
+    expect(scan.photos[0]?.inDcim).toBe(true);
+    expect(scan.heicCount).toBe(1);
+    expect(scanNote(scan)).toContain("HEIC");
+  });
+});
+
+describe("jigsaw edges", () => {
+  it("keeps borders flat and neighboring edges opposite", () => {
+    const rows = 4;
+    const cols = 5;
+    const edges = pieceEdges(rows, cols, mulberry32(7));
+    for (let row = 0; row < rows; row += 1) {
+      for (let col = 0; col < cols; col += 1) {
+        const piece = edges[row * cols + col];
+        expect(piece).toBeDefined();
+        if (!piece) continue;
+        if (row === 0) expect(piece.top).toBe(0);
+        if (row === rows - 1) expect(piece.bottom).toBe(0);
+        if (col === 0) expect(piece.left).toBe(0);
+        if (col === cols - 1) expect(piece.right).toBe(0);
+        if (row < rows - 1) {
+          const below = edges[(row + 1) * cols + col];
+          expect(below?.top).toBe(piece.bottom === 0 ? 0 : -piece.bottom);
+        }
+        if (col < cols - 1) {
+          const beside = edges[row * cols + col + 1];
+          expect(beside?.left).toBe(piece.right === 0 ? 0 : -piece.right);
+        }
+      }
+    }
+  });
+});
+
+describe("sliding", () => {
+  it("starts solved with one empty cell and mixes into a solvable board", () => {
+    const layout = layoutForCount(4);
+    expect(isSolved(solvedTiles(4))).toBe(true);
+    const mixed = mixTiles(layout, 3);
+    expect(mixed.filter((tile) => tile === -1)).toHaveLength(1);
+    expect(isSolved(mixed)).toBe(false);
+    expect(new Set(mixed).size).toBe(4);
+
+    let tiles = mixed;
+    const seen = new Set<string>();
+    for (let guard = 0; guard < 40 && !isSolved(tiles); guard += 1) {
+      seen.add(tiles.join(","));
+      const empty = tiles.indexOf(-1);
+      const move = neighborIndexes(empty, layout.cols, layout.rows).find((index) => {
+        const next = slideTile(tiles, index, layout.cols, layout.rows);
+        return next && !seen.has(next.join(","));
+      });
+      const next = move === undefined ? null : slideTile(tiles, move, layout.cols, layout.rows);
+      if (!next) break;
+      tiles = next;
+    }
+    expect(isSolved(tiles)).toBe(true);
+  });
+
+  it("slides a neighbor with the arrow keys", () => {
+    const tiles = [0, 1, 2, -1];
+    const next = slideDirection(tiles, "right", 2, 2);
+    expect(next).toEqual([0, 1, -1, 2]);
+    expect(slideDirection(tiles, "down", 2, 2)).toEqual([0, -1, 2, 1]);
+  });
+});
