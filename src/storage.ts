@@ -1,4 +1,4 @@
-import type { ScoreEntry } from "./score";
+import { mergeScoreEntries, type ScoreEntry } from "./score";
 import type { PuzzleKind } from "./types";
 
 export type JigsawProgress = {
@@ -21,6 +21,7 @@ export type SavedGame = {
   elapsedMs?: number;
   playerName?: string;
   scoreId?: string;
+  savedAt?: number;
 };
 
 const DB_NAME = "picture-puzzle";
@@ -29,6 +30,8 @@ const STORE = "games";
 const SCORES = "scores";
 const KEY = "current";
 const NAME_KEY = "picture-puzzle-player";
+const SCORES_KEY = "picture-puzzle-scores";
+const GAME_KEY = "picture-puzzle-game";
 
 function openDb(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -54,29 +57,77 @@ function requestToPromise<T>(request: IDBRequest<T>): Promise<T> {
   });
 }
 
-export async function loadGame(): Promise<SavedGame | null> {
+function isSavedGame(value: unknown): value is SavedGame {
+  if (!value || typeof value !== "object") return false;
+  const saved = value as SavedGame;
+  return saved.version === 1 && typeof saved.dataUrl === "string" && saved.dataUrl.length > 0;
+}
+
+function readLocalGame(): SavedGame | null {
+  try {
+    const raw = localStorage.getItem(GAME_KEY);
+    if (!raw) return null;
+    const parsed: unknown = JSON.parse(raw);
+    return isSavedGame(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeLocalGame(game: SavedGame): void {
+  localStorage.setItem(GAME_KEY, JSON.stringify(game));
+}
+
+async function readDbGame(): Promise<SavedGame | null> {
   const db = await openDb();
   try {
     const result = await requestToPromise(db.transaction(STORE, "readonly").objectStore(STORE).get(KEY));
-    if (!result || typeof result !== "object") return null;
-    const saved = result as SavedGame;
-    if (saved.version !== 1 || !saved.dataUrl) return null;
-    return saved;
+    return isSavedGame(result) ? result : null;
   } finally {
     db.close();
   }
 }
 
+function newerGame(local: SavedGame | null, stored: SavedGame | null): SavedGame | null {
+  if (!local) return stored;
+  if (!stored) return local;
+  return (local.savedAt ?? 0) >= (stored.savedAt ?? 0) ? local : stored;
+}
+
+export async function loadGame(): Promise<SavedGame | null> {
+  const local = readLocalGame();
+  let stored: SavedGame | null = null;
+  try {
+    stored = await readDbGame();
+  } catch {
+    stored = null;
+  }
+  return newerGame(local, stored);
+}
+
+export function rememberGame(game: SavedGame): SavedGame {
+  const stamped = { ...game, savedAt: Date.now() };
+  writeLocalGame(stamped);
+  return stamped;
+}
+
 export async function saveGame(game: SavedGame): Promise<void> {
+  let stamped = game;
+  try {
+    stamped = rememberGame(game);
+  } catch {
+    stamped = { ...game, savedAt: Date.now() };
+  }
   const db = await openDb();
   try {
-    await requestToPromise(db.transaction(STORE, "readwrite").objectStore(STORE).put(game, KEY));
+    await requestToPromise(db.transaction(STORE, "readwrite").objectStore(STORE).put(stamped, KEY));
   } finally {
     db.close();
   }
 }
 
 export async function clearGame(): Promise<void> {
+  localStorage.removeItem(GAME_KEY);
   const db = await openDb();
   try {
     await requestToPromise(db.transaction(STORE, "readwrite").objectStore(STORE).delete(KEY));
@@ -116,42 +167,90 @@ function isScoreEntry(value: unknown): value is ScoreEntry {
   );
 }
 
-export async function listScores(): Promise<ScoreEntry[]> {
+function readLocalScores(): ScoreEntry[] {
+  try {
+    const raw = localStorage.getItem(SCORES_KEY);
+    if (!raw) return [];
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter(isScoreEntry);
+  } catch {
+    return [];
+  }
+}
+
+function writeLocalScores(entries: ScoreEntry[]): void {
+  localStorage.setItem(SCORES_KEY, JSON.stringify(entries));
+}
+
+async function readDbScores(): Promise<ScoreEntry[]> {
   const db = await openDb();
   try {
     const result = await requestToPromise(db.transaction(SCORES, "readonly").objectStore(SCORES).getAll());
     if (!Array.isArray(result)) return [];
-    return result.filter(isScoreEntry).sort((a, b) => b.savedAt - a.savedAt);
+    return result.filter(isScoreEntry);
   } finally {
     db.close();
   }
 }
 
-export async function addScore(entry: ScoreEntry): Promise<void> {
-  const db = await openDb();
+function mirrorScore(entry: ScoreEntry): Promise<void> {
+  return openDb().then(async (db) => {
+    try {
+      const stillSaved = readLocalScores().some((score) => score.id === entry.id);
+      if (!stillSaved) return;
+      await requestToPromise(db.transaction(SCORES, "readwrite").objectStore(SCORES).put(entry, entry.id));
+    } finally {
+      db.close();
+    }
+  });
+}
+
+export function keepDataOnThisComputer(): void {
+  const storage = navigator.storage;
+  if (!storage?.persist) return;
+  void storage.persist().catch(() => undefined);
+}
+
+export async function listScores(): Promise<ScoreEntry[]> {
+  const local = readLocalScores();
+  let stored: ScoreEntry[] = [];
   try {
-    await requestToPromise(db.transaction(SCORES, "readwrite").objectStore(SCORES).put(entry, entry.id));
-  } finally {
-    db.close();
+    stored = await readDbScores();
+  } catch {
+    stored = [];
   }
+  const merged = mergeScoreEntries(local, stored);
+  if (JSON.stringify(merged) !== JSON.stringify(local)) {
+    try {
+      writeLocalScores(merged);
+    } catch {
+      // The scoreboard can still be shown from the copy already read.
+    }
+  }
+  return merged;
 }
 
-export async function updateScoreName(id: string, name: string): Promise<void> {
+export function addScore(entry: ScoreEntry): void {
+  const scores = readLocalScores().filter((score) => score.id !== entry.id);
+  scores.push(entry);
+  writeLocalScores(scores);
+  void mirrorScore(entry).catch(() => undefined);
+}
+
+export function updateScoreName(id: string, name: string): void {
   const trimmed = name.trim();
   if (!trimmed) return;
-  const db = await openDb();
-  try {
-    const current = await requestToPromise(db.transaction(SCORES, "readonly").objectStore(SCORES).get(id));
-    if (!isScoreEntry(current)) return;
-    await requestToPromise(
-      db.transaction(SCORES, "readwrite").objectStore(SCORES).put({ ...current, name: trimmed }, id),
-    );
-  } finally {
-    db.close();
-  }
+  const scores = readLocalScores();
+  const current = scores.find((score) => score.id === id);
+  if (!current || current.name === trimmed) return;
+  const next = { ...current, name: trimmed };
+  writeLocalScores(scores.map((score) => (score.id === id ? next : score)));
+  void mirrorScore(next).catch(() => undefined);
 }
 
 export async function clearScores(): Promise<void> {
+  localStorage.removeItem(SCORES_KEY);
   const db = await openDb();
   try {
     await requestToPromise(db.transaction(SCORES, "readwrite").objectStore(SCORES).clear());

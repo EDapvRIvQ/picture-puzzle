@@ -152,8 +152,8 @@ export function HomeScreen({
         <p>
           Photos stay on this computer and are not uploaded. The camera card is only read, never changed. Save progress
           keeps the puzzle, the name, the clock, and the moves so it can be continued. Stars and points for each name
-          stay on this computer too. Save picture downloads a picture of the pieces, and Print sends that picture to a
-          printer.
+          stay in this browser after the page is closed. Save picture downloads a picture of the pieces, and Print
+          sends that picture to a printer.
         </p>
       </details>
     </div>

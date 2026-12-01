@@ -11,7 +11,7 @@ import { downloadCanvas, renderSheet } from "../sheet";
 import { mixTiles } from "../sliding";
 import { playTone } from "../sound";
 import type { JigsawProgress, SavedGame } from "../storage";
-import { addScore, saveGame, updateScoreName } from "../storage";
+import { addScore, rememberGame, saveGame, updateScoreName } from "../storage";
 import type { PuzzleKind } from "../types";
 import { assertNever } from "../types";
 
@@ -143,10 +143,20 @@ export function PlayScreen({
   }, [dataUrl, elapsedMs, jigsawProgress, kind, layout.cols, layout.rows, moves, picture.name, scoreId, seed, slidingTiles, trimmedName, won]);
 
   useEffect(() => {
-    return () => {
+    const flush = () => {
       const game = latestGame.current;
       if (!game) return;
+      try {
+        rememberGame(game);
+      } catch {
+        // A very large picture still uses the database copy.
+      }
       void saveGame(game).catch(() => undefined);
+    };
+    window.addEventListener("pagehide", flush);
+    return () => {
+      window.removeEventListener("pagehide", flush);
+      flush();
     };
   }, []);
 
@@ -160,17 +170,17 @@ export function PlayScreen({
     return () => window.clearInterval(id);
   }, [sessionSeed, won]);
 
-  useEffect(() => {
-    if (!won || scoreId || recording.current) return;
-    if (!freshWin.current && saveRequest === 0) return;
-    if (!trimmedName) return;
+  const rememberScore = (name: string) => {
+    if (recording.current) return;
+    const trimmed = name.trim();
+    if (!trimmed) return;
     recording.current = true;
     const id = createScoreId();
     const movesAtWin = resultRef.current?.moves ?? movesRef.current;
     const elapsedAtWin = resultRef.current?.elapsedMs ?? elapsedRef.current;
     const entry = {
       id,
-      name: trimmedName,
+      name: trimmed,
       score: scorePuzzle({ pieceCount: layout.count, kind, moves: movesAtWin, elapsedMs: elapsedAtWin }),
       kind,
       pieceCount: layout.count,
@@ -178,20 +188,33 @@ export function PlayScreen({
       elapsedMs: elapsedAtWin,
       savedAt: Date.now(),
     };
-    scoredName.current = trimmedName;
-    setScoreId(id);
-    void addScore(entry).catch(() => {
+    try {
+      addScore(entry);
+    } catch {
       recording.current = false;
-      scoredName.current = null;
-      setScoreId(null);
-      setNotice("The star and points could not be saved.");
-    });
-  }, [kind, layout.count, saveRequest, scoreId, trimmedName, won]);
+      setNotice("The star and points could not be saved on this computer.");
+      return;
+    }
+    scoredName.current = trimmed;
+    setScoreId(id);
+  };
+  const rememberScoreRef = useRef(rememberScore);
+  rememberScoreRef.current = rememberScore;
+
+  useEffect(() => {
+    if (!won || scoreId) return;
+    if (!freshWin.current && saveRequest === 0) return;
+    rememberScoreRef.current(trimmedName);
+  }, [saveRequest, scoreId, trimmedName, won]);
 
   useEffect(() => {
     if (!scoreId || !trimmedName || scoredName.current === trimmedName) return;
-    scoredName.current = trimmedName;
-    void updateScoreName(scoreId, trimmedName).catch(() => undefined);
+    try {
+      updateScoreName(scoreId, trimmedName);
+      scoredName.current = trimmedName;
+    } catch {
+      setNotice("The name could not be saved on this computer.");
+    }
   }, [scoreId, trimmedName]);
 
   const sheet = () =>
@@ -246,6 +269,7 @@ export function PlayScreen({
     setElapsedMs(elapsedAtWin);
     setWon(true);
     playTone("win", soundOn);
+    rememberScoreRef.current(playerName);
   };
 
   const onName = (value: string) => {

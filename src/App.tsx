@@ -10,7 +10,7 @@ import { HomeScreen } from "./screens/HomeScreen";
 import { PlayScreen } from "./screens/PlayScreen";
 import { ScoreboardScreen } from "./screens/ScoreboardScreen";
 import { SetupScreen } from "./screens/SetupScreen";
-import { clearGame, loadGame, loadPlayerName, savePlayerName, type SavedGame } from "./storage";
+import { clearGame, keepDataOnThisComputer, loadGame, loadPlayerName, savePlayerName, type SavedGame } from "./storage";
 import type { PuzzleKind } from "./types";
 import { assertNever } from "./types";
 
@@ -57,6 +57,10 @@ export function App() {
   useEffect(() => {
     savePlayerName(playerName);
   }, [playerName]);
+
+  useEffect(() => {
+    keepDataOnThisComputer();
+  }, []);
 
   const refreshSaved = useCallback(() => {
     void loadGame()

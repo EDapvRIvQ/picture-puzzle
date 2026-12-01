@@ -60,6 +60,13 @@ export function totalsByName(entries: ScoreEntry[]): PlayerTotal[] {
   );
 }
 
+export function mergeScoreEntries(primary: ScoreEntry[], extra: ScoreEntry[]): ScoreEntry[] {
+  const byId = new Map<string, ScoreEntry>();
+  for (const entry of extra) byId.set(entry.id, entry);
+  for (const entry of primary) byId.set(entry.id, entry);
+  return [...byId.values()].sort((a, b) => b.savedAt - a.savedAt);
+}
+
 export function createScoreId(): string {
   if (typeof crypto !== "undefined" && "randomUUID" in crypto) return crypto.randomUUID();
   return `score-${Date.now()}-${Math.random().toString(16).slice(2)}`;

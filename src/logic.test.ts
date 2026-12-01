@@ -3,7 +3,7 @@ import { pieceEdges } from "./edges";
 import { describeLayout, LAYOUTS, layoutForCount, stepCount } from "./layouts";
 import { photosFromFileList, scanNote } from "./photos";
 import { mulberry32 } from "./random";
-import { formatClock, scorePuzzle, totalsByName, type ScoreEntry } from "./score";
+import { formatClock, mergeScoreEntries, scorePuzzle, totalsByName, type ScoreEntry } from "./score";
 import { isSolved, mixTiles, neighborIndexes, slideDirection, slideTile, solvedTiles } from "./sliding";
 
 describe("layouts", () => {
@@ -102,6 +102,14 @@ describe("scores", () => {
     expect(totals.map((total) => total.name)).toEqual(["Ada", "sam"]);
     expect(totals[1]).toEqual({ name: "sam", stars: 2, points: 1300 });
     expect(formatClock(65_000)).toBe("1:05");
+  });
+
+  it("keeps saved stars when an older copy is merged back in", () => {
+    const saved = entry("Sam", 400, 2);
+    const older = entry("Ada", 900, 1);
+    const merged = mergeScoreEntries([saved], [{ ...older, id: "older" }, { ...saved, score: 1 }]);
+    expect(merged.map((score) => score.name)).toEqual(["Sam", "Ada"]);
+    expect(merged[0]?.score).toBe(400);
   });
 });
 
