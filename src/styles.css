@@ -1,4 +1,7 @@
 :root {
+  --pink: #ff7eb6;
+  --blue: #5cc8ff;
+  --green: #6ee7a8;
   color: #2c2118;
   background: #fff4e4;
   font-family: "Trebuchet MS", "Segoe UI", sans-serif;
@@ -14,10 +17,136 @@
 body {
   margin: 0;
   min-height: 100vh;
-  background:
-    radial-gradient(ellipse at 8% -10%, #ffe1b5 0%, transparent 46%),
-    radial-gradient(ellipse at 100% 0%, #d7f0dc 0%, transparent 40%),
-    #fff4e4;
+  background: linear-gradient(135deg, var(--pink), var(--blue) 50%, var(--green));
+  background-size: 300% 300%;
+  animation: drift 18s ease-in-out infinite;
+}
+
+#root {
+  isolation: isolate;
+}
+
+.puzzle-sky {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+#root > :not(.puzzle-sky) {
+  position: relative;
+  z-index: 1;
+}
+
+.sky-piece {
+  position: absolute;
+  width: 90px;
+  height: 90px;
+  border-radius: 14px;
+  opacity: 0.35;
+  animation: float 14s ease-in-out infinite;
+}
+
+.sky-piece::before,
+.sky-piece::after {
+  content: "";
+  position: absolute;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: inherit;
+}
+
+.sky-piece::before {
+  top: -18px;
+  left: 27px;
+}
+
+.sky-piece::after {
+  right: -18px;
+  top: 27px;
+}
+
+.p1 {
+  background: #fff;
+  left: 6%;
+  top: 12%;
+  --r: -10deg;
+  animation-delay: 0s;
+}
+
+.p2 {
+  background: var(--pink);
+  left: 78%;
+  top: 18%;
+  --r: 15deg;
+  animation-delay: -3s;
+  opacity: 0.55;
+}
+
+.p3 {
+  background: var(--blue);
+  left: 20%;
+  top: 68%;
+  --r: 8deg;
+  animation-delay: -6s;
+  opacity: 0.55;
+}
+
+.p4 {
+  background: #fff;
+  left: 70%;
+  top: 72%;
+  --r: -18deg;
+  animation-delay: -9s;
+}
+
+.p5 {
+  background: var(--green);
+  left: 46%;
+  top: 38%;
+  --r: 20deg;
+  animation-delay: -4s;
+  opacity: 0.5;
+}
+
+.p6 {
+  background: #fff;
+  left: 88%;
+  top: 48%;
+  --r: 5deg;
+  animation-delay: -11s;
+  opacity: 0.25;
+}
+
+.p7 {
+  background: var(--blue);
+  left: 4%;
+  top: 42%;
+  --r: -5deg;
+  animation-delay: -7s;
+  opacity: 0.4;
+}
+
+@keyframes drift {
+  0%,
+  100% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+}
+
+@keyframes float {
+  0%,
+  100% {
+    transform: translateY(0) rotate(var(--r));
+  }
+  50% {
+    transform: translateY(-30px) rotate(calc(var(--r) + 12deg));
+  }
 }
 
 button,
@@ -46,7 +175,16 @@ h1:focus {
 }
 
 .hero {
+  width: fit-content;
+  max-width: 42rem;
   margin-bottom: 24px;
+  padding: 12px 16px 16px;
+  border-radius: 22px;
+  background: rgba(255, 250, 243, 0.94);
+}
+
+.play-header h1 {
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.7);
 }
 
 .eyebrow {
@@ -361,6 +499,12 @@ label.action {
   font-weight: 700;
 }
 
+.guide > div {
+  padding: 8px 10px 12px;
+  border-radius: 18px;
+  background: rgba(255, 250, 243, 0.94);
+}
+
 .puzzle-column {
   min-width: 0;
 }
@@ -556,6 +700,27 @@ label.action {
 }
 
 @media (max-width: 800px) {
+  .sky-piece {
+    width: 64px;
+    height: 64px;
+  }
+
+  .sky-piece::before,
+  .sky-piece::after {
+    width: 26px;
+    height: 26px;
+  }
+
+  .sky-piece::before {
+    top: -13px;
+    left: 19px;
+  }
+
+  .sky-piece::after {
+    right: -13px;
+    top: 19px;
+  }
+
   .setup-layout,
   .play-layout {
     grid-template-columns: 1fr;
@@ -574,6 +739,8 @@ label.action {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  body,
+  .sky-piece,
   .slot.pulse,
   .action,
   .header-button,
@@ -585,6 +752,11 @@ label.action {
 }
 
 @media print {
+  body {
+    background: white;
+    animation: none;
+  }
+
   body > #root {
     display: none !important;
   }
