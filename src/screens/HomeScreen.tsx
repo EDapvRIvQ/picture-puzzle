@@ -51,7 +51,7 @@ export function HomeScreen({
 
   return (
     <div className="shell">
-      <header className="hero">
+      <header className="hero home-hero">
         <p className="eyebrow">For kids</p>
         <h1 tabIndex={-1}>Picture puzzle</h1>
         <p className="lede">Pick a photo from a camera card and turn it into a puzzle.</p>
