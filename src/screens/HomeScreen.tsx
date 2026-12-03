@@ -56,7 +56,7 @@ export function HomeScreen({
         <h1 tabIndex={-1}>Picture puzzle</h1>
         <p className="lede">Pick a photo from a camera card and turn it into a puzzle.</p>
       </header>
-      <section className="continue-card">
+      <section className="continue-card home-name">
         <label className="name-field">
           Your name
           <input

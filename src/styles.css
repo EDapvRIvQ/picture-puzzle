@@ -351,6 +351,13 @@ label.action {
   box-shadow: 0 8px 0 #ead8c2;
 }
 
+.home-name {
+  background: none;
+  box-shadow: none;
+  padding: 0;
+  border-radius: 0;
+}
+
 .continue-card h2,
 .win-banner h2 {
   font-size: 1.6rem;
