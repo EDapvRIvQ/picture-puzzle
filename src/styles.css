@@ -566,8 +566,8 @@ label.action {
   overflow: auto;
   margin-top: 12px;
   padding: 12px;
-  background: rgba(255, 250, 243, 0.85);
-  border-radius: 18px;
+  background: none;
+  border-radius: 0;
 }
 
 .tray-piece {
