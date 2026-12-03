@@ -9,6 +9,7 @@ type JigsawBoardProps = {
   rows: number;
   initial: JigsawProgress;
   soundOn: boolean;
+  hintToken: number;
   onChange: (progress: JigsawProgress) => void;
   onMove: () => void;
   onWin: () => void;
@@ -23,11 +24,12 @@ type Drag = {
   height: number;
 };
 
-export function JigsawBoard({ pieces, cols, rows, initial, soundOn, onChange, onMove, onWin }: JigsawBoardProps) {
+export function JigsawBoard({ pieces, cols, rows, initial, soundOn, hintToken, onChange, onMove, onWin }: JigsawBoardProps) {
   const [placed, setPlaced] = useState<number[]>(initial.placed);
   const [tray, setTray] = useState<number[]>(initial.tray);
   const [draggingId, setDraggingId] = useState<number | null>(null);
   const [pulseId, setPulseId] = useState<number | null>(null);
+  const [popId, setPopId] = useState<number | null>(null);
   const [boardSize, setBoardSize] = useState({ width: 640, height: 420 });
   const frameRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<Drag | null>(null);
@@ -78,9 +80,24 @@ export function JigsawBoard({ pieces, cols, rows, initial, soundOn, onChange, on
 
   useEffect(() => {
     if (pulseId === null) return;
-    const timeout = window.setTimeout(() => setPulseId(null), 1200);
+    const timeout = window.setTimeout(() => setPulseId(null), 1600);
     return () => window.clearTimeout(timeout);
   }, [pulseId]);
+
+  useEffect(() => {
+    if (popId === null) return;
+    const timeout = window.setTimeout(() => setPopId(null), 450);
+    return () => window.clearTimeout(timeout);
+  }, [popId]);
+
+  const seenHint = useRef(0);
+  useEffect(() => {
+    if (hintToken === seenHint.current) return;
+    seenHint.current = hintToken;
+    const id = trayRef.current[0];
+    if (id === undefined) return;
+    setPulseId(id);
+  }, [hintToken]);
 
   useEffect(() => {
     const hideFloater = () => {
@@ -117,6 +134,7 @@ export function JigsawBoard({ pieces, cols, rows, initial, soundOn, onChange, on
       if (within(Math.max(18, minSide * 0.35))) {
         setPlaced((current) => (current.includes(drag.id) ? current : [...current, drag.id]));
         setTray((current) => current.filter((id) => id !== drag.id));
+        setPopId(drag.id);
         missesRef.current[drag.id] = 0;
         playTone("snap", soundRef.current);
         return;
@@ -189,7 +207,7 @@ export function JigsawBoard({ pieces, cols, rows, initial, soundOn, onChange, on
                 {placedHere ? (
                   <CanvasView
                     canvas={piece.canvas}
-                    className="placed-piece"
+                    className={popId === piece.id ? "placed-piece pop" : "placed-piece"}
                     style={{
                       left: -piece.pad * scale,
                       top: -piece.pad * scale,
@@ -207,13 +225,15 @@ export function JigsawBoard({ pieces, cols, rows, initial, soundOn, onChange, on
         {tray.map((id) => {
           const piece = byId.get(id);
           if (!piece) return null;
-          const displayHeight = 96;
+          const displayHeight = 120;
           const displayWidth = displayHeight * (piece.canvas.width / piece.canvas.height);
           return (
             <button
               key={id}
               type="button"
-              className={draggingId === id ? "tray-piece is-dragging" : "tray-piece"}
+              className={
+                draggingId === id ? "tray-piece is-dragging" : pulseId === id ? "tray-piece hint-piece" : "tray-piece"
+              }
               data-piece={id}
               aria-label={`Piece in row ${piece.row + 1}, column ${piece.col + 1}`}
               onPointerDown={(event) => startDrag(event, piece)}

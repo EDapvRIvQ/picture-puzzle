@@ -1,27 +1,47 @@
 import { useMemo, useState } from "react";
+import { BottomNav } from "../components/BottomNav";
 import { HoldButton } from "../components/HoldButton";
+import { SavePuzzleForm } from "../components/SavePuzzleForm";
 import { describeLayout, LAYOUTS, PRESETS, layoutForCount, stepCount, type Layout } from "../layouts";
+import { defaultPuzzleName } from "../library";
 import type { Picture } from "../picture";
 import type { PuzzleKind } from "../types";
 
 type SetupScreenProps = {
   picture: Picture;
   busy: string | null;
+  puzzleId: string | null;
+  puzzleName: string | null;
   onBack: () => void;
+  onHome: () => void;
+  onLibrary: () => void;
+  onLeaderboard: () => void;
+  onSave: (name: string) => Promise<void>;
   onStart: (kind: PuzzleKind, layout: Layout) => void;
 };
 
-export function SetupScreen({ picture, busy, onBack, onStart }: SetupScreenProps) {
+export function SetupScreen({
+  picture,
+  busy,
+  puzzleId,
+  puzzleName,
+  onBack,
+  onHome,
+  onLibrary,
+  onLeaderboard,
+  onSave,
+  onStart,
+}: SetupScreenProps) {
   const previewUrl = useMemo(() => picture.canvas.toDataURL("image/jpeg", 0.85), [picture]);
   const [kind, setKind] = useState<PuzzleKind>("jigsaw");
-  const [presetId, setPresetId] = useState<(typeof PRESETS)[number]["id"] | "custom">("little");
+  const [presetId, setPresetId] = useState<(typeof PRESETS)[number]["id"] | "custom">("easy");
   const [count, setCount] = useState(4);
   const layout = layoutForCount(count);
   const atStart = count === LAYOUTS[0]?.count;
   const atEnd = count === LAYOUTS.at(-1)?.count;
 
   return (
-    <div className="shell">
+    <div className="shell with-nav">
       <div className="play-header">
         <button type="button" className="header-button" onClick={onBack}>
           Back
@@ -107,8 +127,10 @@ export function SetupScreen({ picture, busy, onBack, onStart }: SetupScreenProps
           <button type="button" className="action primary start-button" disabled={busy !== null} onClick={() => onStart(kind, layout)}>
             Start puzzle
           </button>
+          <SavePuzzleForm initialName={puzzleName ?? defaultPuzzleName(picture.name)} saved={puzzleId !== null} onSave={onSave} />
         </div>
       </div>
+      <BottomNav current="other" onHome={onHome} onPuzzles={onLibrary} onScores={onLeaderboard} />
     </div>
   );
 }

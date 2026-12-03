@@ -5,10 +5,16 @@ export type Layout = {
 };
 
 export const PRESETS = [
-  { id: "little", label: "Little", count: 4 },
+  { id: "easy", label: "Easy", count: 4 },
   { id: "medium", label: "Medium", count: 9 },
-  { id: "big", label: "Big kid", count: 16 },
+  { id: "hard", label: "Hard", count: 16 },
 ] as const;
+
+export function difficultyLabel(count: number): string {
+  const preset = PRESETS.find((item) => item.count === count);
+  if (preset) return preset.label;
+  return count === 1 ? "1 piece" : `${count} pieces`;
+}
 
 function squareness(layout: Layout): number {
   return Math.abs(layout.cols - layout.rows);

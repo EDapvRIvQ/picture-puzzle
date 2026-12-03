@@ -1,46 +1,64 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { BottomNav } from "../components/BottomNav";
+import { PlayerBar } from "../components/PlayerBar";
 import { canPickDirectory } from "../photos";
-import { totalsByName, type PlayerTotal } from "../score";
+import { displayName, type Player } from "../players";
+import { starsForPlayer, type ScoreEntry } from "../score";
+import { STARTERS, starterPicture } from "../starters";
+import { loadStickers } from "../stickers";
 import { listScores, type SavedGame } from "../storage";
 
 type HomeScreenProps = {
   saved: SavedGame | null;
-  playerName: string;
-  onPlayerName: (name: string) => void;
+  players: Player[];
+  activePlayerId: string | null;
+  onSelectPlayer: (id: string) => void;
+  onAddPlayer: (emoji: string, nickname: string) => void;
+  onUpdatePlayer: (id: string, emoji: string, nickname: string) => void;
+  onRemovePlayer: (id: string) => void;
   busy: string | null;
   error: string | null;
   onCamera: () => void;
   onFolderFiles: (files: File[]) => void;
   onPhoto: (file: File) => void;
-  onSample: () => void;
+  onStarter: (id: string) => void;
   onContinue: () => void;
   onForget: () => void;
-  onScoreboard: () => void;
+  onLibrary: () => void;
+  onLeaderboard: () => void;
 };
 
 export function HomeScreen({
   saved,
-  playerName,
-  onPlayerName,
+  players,
+  activePlayerId,
+  onSelectPlayer,
+  onAddPlayer,
+  onUpdatePlayer,
+  onRemovePlayer,
   busy,
   error,
   onCamera,
   onFolderFiles,
   onPhoto,
-  onSample,
+  onStarter,
   onContinue,
   onForget,
-  onScoreboard,
+  onLibrary,
+  onLeaderboard,
 }: HomeScreenProps) {
   const folderSupported = canPickDirectory();
   const [folderInput, setFolderInput] = useState<HTMLInputElement | null>(null);
-  const [totals, setTotals] = useState<PlayerTotal[]>([]);
-  const mine = totals.find((total) => total.name.toLocaleLowerCase() === playerName.trim().toLocaleLowerCase());
+  const [scores, setScores] = useState<ScoreEntry[]>([]);
+  const stickers = loadStickers();
+  const active = players.find((player) => player.id === activePlayerId) ?? null;
+  const mine = active ? starsForPlayer(scores, active) : null;
+  const mineStickers = active ? (stickers[active.id] ?? []) : [];
 
   useEffect(() => {
     void listScores()
-      .then((rows) => setTotals(totalsByName(rows)))
-      .catch(() => setTotals([]));
+      .then(setScores)
+      .catch(() => setScores([]));
   }, []);
 
   useEffect(() => {
@@ -50,27 +68,38 @@ export function HomeScreen({
   }, [folderInput]);
 
   return (
-    <div className="shell">
+    <div className="shell with-nav">
       <header className="hero home-hero">
         <p className="eyebrow">For kids</p>
         <h1 tabIndex={-1}>Picture puzzle</h1>
-        <p className="lede">Pick a photo from a camera card and turn it into a puzzle.</p>
+        <p className="lede">Make a puzzle from a picture. It stays on this phone.</p>
       </header>
-      <section className="continue-card home-name">
-        <label className="name-field">
-          Your name
-          <input
-            value={playerName}
-            maxLength={24}
-            autoComplete="nickname"
-            aria-label="Your name"
-            onChange={(event) => onPlayerName(event.target.value.slice(0, 24))}
-          />
-        </label>
-        <p>{mine ? <PlayerLine total={mine} /> : "Finish a puzzle to earn a star and points."}</p>
-        <button type="button" className="action" onClick={onScoreboard}>
-          Scoreboard
-        </button>
+      <PlayerBar
+        players={players}
+        activeId={activePlayerId}
+        onSelect={onSelectPlayer}
+        onAdd={onAddPlayer}
+        onUpdate={onUpdatePlayer}
+        onRemove={onRemovePlayer}
+      />
+      <p className="hint">
+        {active && mine && mine.stars > 0
+          ? `${displayName(active)} has ${mine.stars === 1 ? "1 star" : `${mine.stars} stars`}.`
+          : "Play a puzzle. Then see your best time."}
+      </p>
+      {mineStickers.length > 0 ? (
+        <p className="sticker-row" aria-label="Stickers">
+          {mineStickers.join(" ")}
+        </p>
+      ) : null}
+      <section className="starter-block">
+        <h2>Starter puzzles</h2>
+        <p className="hint">These pictures are drawn here. Tap one to play.</p>
+        <div className="starter-grid">
+          {STARTERS.map((starter) => (
+            <StarterCard key={starter.id} id={starter.id} name={starter.name} onPlay={() => onStarter(starter.id)} />
+          ))}
+        </div>
       </section>
       {error ? (
         <p className="error-banner" role="alert">
@@ -127,8 +156,11 @@ export function HomeScreen({
             }}
           />
         </label>
-        <button type="button" className="action secondary" onClick={onSample}>
-          Try a sample picture
+        <button type="button" className="action" onClick={onLibrary}>
+          My puzzles
+        </button>
+        <button type="button" className="action" onClick={onLeaderboard}>
+          Leaderboard
         </button>
       </div>
       {folderSupported ? null : (
@@ -150,21 +182,25 @@ export function HomeScreen({
       <details className="grownups">
         <summary>For grown-ups</summary>
         <p>
-          Photos stay on this computer and are not uploaded. The camera card is only read, never changed. Save progress
-          keeps the puzzle, the name, the clock, and the moves so it can be continued. Stars and points for each name
-          stay in this browser after the page is closed. Save picture downloads a picture of the pieces, and Print
-          sends that picture to a printer.
+          Photos, saved puzzles, scores, and stickers stay on this phone. Nothing is uploaded. There are no accounts,
+          ads, or links away. The camera card is only read. Starter puzzles are drawn in the app. The leaderboard keeps
+          the best time and the fewest moves for each saved puzzle. The clock can be hidden while you play, and the time
+          is still saved. Hint glows one spot. It does not solve the puzzle. Sound can be turned off. Save a backup
+          file if you want a copy on this phone. Reset scores and Delete puzzle ask a grown-up to answer a question
+          first.
         </p>
       </details>
+      <BottomNav current="home" onHome={() => undefined} onPuzzles={onLibrary} onScores={onLeaderboard} />
     </div>
   );
 }
 
-function PlayerLine({ total }: { total: PlayerTotal }) {
-  const stars = total.stars === 1 ? "1 star" : `${total.stars} stars`;
+function StarterCard({ id, name, onPlay }: { id: string; name: string; onPlay: () => void }) {
+  const url = useMemo(() => starterPicture(id).canvas.toDataURL("image/jpeg", 0.8), [id]);
   return (
-    <>
-      {total.name} has {stars} and {total.points.toLocaleString()} points.
-    </>
+    <button type="button" className="starter-card" onClick={onPlay}>
+      <img src={url} alt="" />
+      {name}
+    </button>
   );
 }

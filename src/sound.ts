@@ -1,4 +1,4 @@
-export type SoundKind = "snap" | "slide" | "win";
+export type SoundKind = "snap" | "slide" | "win" | "hint";
 
 let audioContext: AudioContext | null = null;
 
@@ -36,6 +36,16 @@ export function playTone(kind: SoundKind, enabled: boolean): void {
     gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.1);
     oscillator.start(now);
     oscillator.stop(now + 0.12);
+    return;
+  }
+  if (kind === "hint") {
+    oscillator.type = "sine";
+    oscillator.frequency.setValueAtTime(440, now);
+    oscillator.frequency.setValueAtTime(554, now + 0.12);
+    gain.gain.exponentialRampToValueAtTime(0.05, now + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.28);
+    oscillator.start(now);
+    oscillator.stop(now + 0.3);
     return;
   }
   if (kind === "win") {

@@ -55,6 +55,36 @@ export function mixTiles(layout: Layout, seed: number): number[] {
   return tiles;
 }
 
+function tileDistance(tiles: number[], cols: number): number {
+  let sum = 0;
+  tiles.forEach((tile, index) => {
+    if (tile === EMPTY) return;
+    const goalCol = tile % cols;
+    const goalRow = Math.floor(tile / cols);
+    const col = index % cols;
+    const row = Math.floor(index / cols);
+    sum += Math.abs(goalCol - col) + Math.abs(goalRow - row);
+  });
+  return sum;
+}
+
+export function hintIndex(tiles: number[], cols: number, rows: number): number | null {
+  if (isSolved(tiles)) return null;
+  const empty = tiles.indexOf(EMPTY);
+  let bestIndex: number | null = null;
+  let bestDistance = Number.POSITIVE_INFINITY;
+  for (const index of neighborIndexes(empty, cols, rows)) {
+    const next = slideTile(tiles, index, cols, rows);
+    if (!next) continue;
+    const distance = tileDistance(next, cols);
+    if (distance < bestDistance) {
+      bestDistance = distance;
+      bestIndex = index;
+    }
+  }
+  return bestIndex;
+}
+
 export function slideTile(tiles: number[], index: number, cols: number, rows: number): number[] | null {
   const empty = tiles.indexOf(EMPTY);
   if (!neighborIndexes(index, cols, rows).includes(empty)) return null;

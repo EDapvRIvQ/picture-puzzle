@@ -1,21 +1,25 @@
 import { useEffect, useState } from "react";
+import { BottomNav } from "../components/BottomNav";
 import type { PhotoFile } from "../photos";
 
 type GalleryScreenProps = {
   photos: PhotoFile[];
   note: string | null;
   onBack: () => void;
+  onHome: () => void;
+  onLibrary: () => void;
+  onLeaderboard: () => void;
   onPick: (photo: PhotoFile) => void;
 };
 
 const PAGE = 48;
 
-export function GalleryScreen({ photos, note, onBack, onPick }: GalleryScreenProps) {
+export function GalleryScreen({ photos, note, onBack, onHome, onLibrary, onLeaderboard, onPick }: GalleryScreenProps) {
   const [shown, setShown] = useState(PAGE);
   const visible = photos.slice(0, shown);
 
   return (
-    <div className="shell">
+    <div className="shell with-nav">
       <div className="play-header">
         <button type="button" className="header-button" onClick={onBack}>
           Back
@@ -40,6 +44,7 @@ export function GalleryScreen({ photos, note, onBack, onPick }: GalleryScreenPro
           Show more photos
         </button>
       ) : null}
+      <BottomNav current="other" onHome={onHome} onPuzzles={onLibrary} onScores={onLeaderboard} />
     </div>
   );
 }

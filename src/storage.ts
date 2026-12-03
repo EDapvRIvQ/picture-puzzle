@@ -1,4 +1,4 @@
-import { mergeScoreEntries, type ScoreEntry } from "./score";
+import { isScoreEntry, mergeScoreEntries, type ScoreEntry } from "./score";
 import type { PuzzleKind } from "./types";
 
 export type JigsawProgress = {
@@ -22,18 +22,21 @@ export type SavedGame = {
   playerName?: string;
   scoreId?: string;
   savedAt?: number;
+  puzzleId?: string;
+  puzzleName?: string;
 };
 
 const DB_NAME = "picture-puzzle";
-const DB_VERSION = 2;
+const DB_VERSION = 3;
 const STORE = "games";
 const SCORES = "scores";
+export const PUZZLE_STORE = "puzzles";
 const KEY = "current";
 const NAME_KEY = "picture-puzzle-player";
 const SCORES_KEY = "picture-puzzle-scores";
 const GAME_KEY = "picture-puzzle-game";
 
-function openDb(): Promise<IDBDatabase> {
+export function openDb(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
     const request = indexedDB.open(DB_NAME, DB_VERSION);
     request.onupgradeneeded = () => {
@@ -44,13 +47,16 @@ function openDb(): Promise<IDBDatabase> {
       if (!db.objectStoreNames.contains(SCORES)) {
         db.createObjectStore(SCORES);
       }
+      if (!db.objectStoreNames.contains(PUZZLE_STORE)) {
+        db.createObjectStore(PUZZLE_STORE);
+      }
     };
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error ?? new Error("Could not open saves"));
   });
 }
 
-function requestToPromise<T>(request: IDBRequest<T>): Promise<T> {
+export function requestToPromise<T>(request: IDBRequest<T>): Promise<T> {
   return new Promise((resolve, reject) => {
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error ?? new Error("Could not use saves"));
@@ -152,19 +158,12 @@ export function savePlayerName(name: string): void {
   }
 }
 
-function isScoreEntry(value: unknown): value is ScoreEntry {
-  if (!value || typeof value !== "object") return false;
-  const entry = value as Partial<ScoreEntry>;
-  return (
-    typeof entry.id === "string" &&
-    typeof entry.name === "string" &&
-    typeof entry.score === "number" &&
-    (entry.kind === "jigsaw" || entry.kind === "sliding") &&
-    typeof entry.pieceCount === "number" &&
-    typeof entry.moves === "number" &&
-    typeof entry.elapsedMs === "number" &&
-    typeof entry.savedAt === "number"
-  );
+function transactionDone(transaction: IDBTransaction): Promise<void> {
+  return new Promise((resolve, reject) => {
+    transaction.oncomplete = () => resolve();
+    transaction.onerror = () => reject(transaction.error ?? new Error("Could not use saves"));
+    transaction.onabort = () => reject(transaction.error ?? new Error("Could not use saves"));
+  });
 }
 
 function readLocalScores(): ScoreEntry[] {
@@ -210,6 +209,76 @@ export function keepDataOnThisComputer(): void {
   const storage = navigator.storage;
   if (!storage?.persist) return;
   void storage.persist().catch(() => undefined);
+}
+
+export function savedScores(): ScoreEntry[] {
+  return readLocalScores();
+}
+
+export function linkScoreToPuzzle(id: string, puzzleId: string): void {
+  const scores = readLocalScores();
+  const current = scores.find((score) => score.id === id);
+  if (!current || current.puzzleId === puzzleId) return;
+  const next = { ...current, puzzleId };
+  writeLocalScores(scores.map((score) => (score.id === id ? next : score)));
+  void mirrorScore(next).catch(() => undefined);
+}
+
+export function updateScorePlayer(id: string, player: { id: string; name: string; emoji: string }): void {
+  const scores = readLocalScores();
+  const current = scores.find((score) => score.id === id);
+  if (!current) return;
+  if (current.playerId === player.id && current.name === player.name && current.emoji === player.emoji) return;
+  const next = { ...current, playerId: player.id, name: player.name, emoji: player.emoji };
+  writeLocalScores(scores.map((score) => (score.id === id ? next : score)));
+  void mirrorScore(next).catch(() => undefined);
+}
+
+export function renamePlayerScores(playerId: string, name: string, emoji: string): void {
+  const scores = readLocalScores();
+  let changed = false;
+  const next = scores.map((score) => {
+    if (score.playerId !== playerId) return score;
+    if (score.name === name && score.emoji === emoji) return score;
+    changed = true;
+    return { ...score, name, emoji };
+  });
+  if (!changed) return;
+  writeLocalScores(next);
+  for (const score of next) {
+    if (score.playerId === playerId) void mirrorScore(score).catch(() => undefined);
+  }
+}
+
+export async function storeScores(entries: ScoreEntry[]): Promise<void> {
+  writeLocalScores(entries);
+  const db = await openDb();
+  try {
+    const transaction = db.transaction(SCORES, "readwrite");
+    const done = transactionDone(transaction);
+    const store = transaction.objectStore(SCORES);
+    for (const entry of entries) store.put(entry, entry.id);
+    await done;
+  } finally {
+    db.close();
+  }
+}
+
+export async function deleteScoresForPuzzle(puzzleId: string): Promise<void> {
+  const current = readLocalScores();
+  const removed = current.filter((score) => score.puzzleId === puzzleId);
+  writeLocalScores(current.filter((score) => score.puzzleId !== puzzleId));
+  if (removed.length === 0) return;
+  const db = await openDb();
+  try {
+    const transaction = db.transaction(SCORES, "readwrite");
+    const done = transactionDone(transaction);
+    const store = transaction.objectStore(SCORES);
+    for (const score of removed) store.delete(score.id);
+    await done;
+  } finally {
+    db.close();
+  }
 }
 
 export async function listScores(): Promise<ScoreEntry[]> {
