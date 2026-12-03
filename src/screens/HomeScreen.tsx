@@ -4,7 +4,7 @@ import { PlayerBar } from "../components/PlayerBar";
 import { canPickDirectory } from "../photos";
 import { displayName, type Player } from "../players";
 import { starsForPlayer, type ScoreEntry } from "../score";
-import { STARTERS, starterPicture } from "../starters";
+import { STARTER_GROUPS, STARTERS, starterPreviewUrl, type Starter } from "../starters";
 import { loadStickers } from "../stickers";
 import { listScores, type SavedGame } from "../storage";
 
@@ -93,13 +93,23 @@ export function HomeScreen({
         </p>
       ) : null}
       <section className="starter-block">
-        <h2>Starter puzzles</h2>
+        <h2>Pick a picture</h2>
         <p className="hint">These pictures are drawn here. Tap one to play.</p>
-        <div className="starter-grid">
-          {STARTERS.map((starter) => (
-            <StarterCard key={starter.id} id={starter.id} name={starter.name} onPlay={() => onStarter(starter.id)} />
-          ))}
-        </div>
+        {STARTER_GROUPS.map((group) => {
+          const items = STARTERS.filter((starter) => starter.group === group.id);
+          if (items.length === 0) return null;
+          return (
+            <div key={group.id} className="starter-group">
+              <h3>{group.title}</h3>
+              <p className="hint">{group.blurb}</p>
+              <div className="starter-grid">
+                {items.map((starter) => (
+                  <StarterCard key={starter.id} starter={starter} onPlay={() => onStarter(starter.id)} />
+                ))}
+              </div>
+            </div>
+          );
+        })}
       </section>
       {error ? (
         <p className="error-banner" role="alert">
@@ -183,9 +193,10 @@ export function HomeScreen({
         <summary>For grown-ups</summary>
         <p>
           Photos, saved puzzles, scores, and stickers stay on this phone. Nothing is uploaded. There are no accounts,
-          ads, or links away. The camera card is only read. Starter puzzles are drawn in the app. The leaderboard keeps
-          the best time and the fewest moves for each saved puzzle. The clock can be hidden while you play, and the time
-          is still saved. Hint glows one spot. It does not solve the puzzle. Sound can be turned off. Save a backup
+          ads, or links away. The camera card is only read. Starter pictures are drawn in the app. They include nature,
+          animals, trucks, and Louisiana bayou scenes. The leaderboard keeps the best time and the fewest moves for each
+          saved puzzle. The clock can be hidden while you play, and the time is still saved. Gentle hint glows one spot.
+          It does not solve the puzzle. Tap Quiet to turn the sound off. Save a backup
           file if you want a copy on this phone. Reset scores and Delete puzzle ask a grown-up to answer a question
           first.
         </p>
@@ -195,12 +206,12 @@ export function HomeScreen({
   );
 }
 
-function StarterCard({ id, name, onPlay }: { id: string; name: string; onPlay: () => void }) {
-  const url = useMemo(() => starterPicture(id).canvas.toDataURL("image/jpeg", 0.8), [id]);
+function StarterCard({ starter, onPlay }: { starter: Starter; onPlay: () => void }) {
+  const url = useMemo(() => starterPreviewUrl(starter), [starter]);
   return (
     <button type="button" className="starter-card" onClick={onPlay}>
       <img src={url} alt="" />
-      {name}
+      {starter.name}
     </button>
   );
 }

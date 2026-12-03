@@ -5,6 +5,9 @@ import { PlayerBar } from "../components/PlayerBar";
 import { SavePuzzleForm } from "../components/SavePuzzleForm";
 import { SlidingBoard } from "../components/SlidingBoard";
 import { SoundButton } from "../components/SoundButton";
+import { WinParty } from "../components/WinParty";
+import { CELEBRATION_MS, winTunePlays } from "../celebration";
+import { gentleHintNote } from "../hint";
 import { buildJigsaw } from "../jigsaw";
 import { defaultPuzzleName } from "../library";
 import { describeLayout, difficultyLabel, type Layout } from "../layouts";
@@ -95,6 +98,7 @@ export function PlayScreen({
   const [hintToken, setHintToken] = useState(0);
   const [hintNote, setHintNote] = useState<string | null>(null);
   const [sticker, setSticker] = useState<string | null>(null);
+  const [party, setParty] = useState(false);
   const [showTime, setShowTime] = useState(readShowTime);
   const [sessionSeed, setSessionSeed] = useState(seed);
   if (sessionSeed !== seed) {
@@ -110,8 +114,10 @@ export function PlayScreen({
     setHintToken(0);
     setHintNote(null);
     setSticker(null);
+    setParty(false);
   }
   const celebrated = useRef(resumeMatches && resume.won);
+  const winRef = useRef<HTMLElement | null>(null);
   const freshWin = useRef(false);
   const recording = useRef(false);
   const seenSeed = useRef(seed);
@@ -209,6 +215,17 @@ export function PlayScreen({
       flush();
     };
   }, []);
+
+  useEffect(() => {
+    if (!won) return;
+    winRef.current?.scrollIntoView({ block: "start" });
+  }, [won]);
+
+  useEffect(() => {
+    if (!party) return;
+    const timeout = window.setTimeout(() => setParty(false), CELEBRATION_MS);
+    return () => window.clearTimeout(timeout);
+  }, [party]);
 
   useEffect(() => {
     if (won) return;
@@ -385,7 +402,8 @@ export function PlayScreen({
     resultRef.current = { moves: movesRef.current, elapsedMs: elapsedAtWin };
     setElapsedMs(elapsedAtWin);
     setWon(true);
-    playTone("win", soundOn);
+    setParty(true);
+    playTone("win", winTunePlays(soundOn));
     rememberScoreRef.current(player);
   };
 
@@ -443,7 +461,8 @@ export function PlayScreen({
         </p>
       ) : null}
       {won ? (
-        <section className="win-banner">
+        <section ref={winRef} className={party ? "win-banner is-party" : "win-banner"}>
+          {party ? <WinParty /> : null}
           <h2>You did it!</h2>
           {sticker ? (
             <p className="sticker-pop">
@@ -482,6 +501,7 @@ export function PlayScreen({
             </>
           )}
           <div className="win-actions">
+            <SoundButton on={soundOn} onToggle={onToggleSound} />
             {scoreId ? null : (
               <button type="button" className="action light" onClick={keepScore}>
                 Save star and points
@@ -526,14 +546,14 @@ export function PlayScreen({
           <div className="play-tools">
             <button
               type="button"
-              className="action"
+              className="action hint-button"
               onClick={() => {
                 setHintToken((value) => value + 1);
-                setHintNote(kind === "jigsaw" ? "Look at the glow." : "Try the glowing picture.");
+                setHintNote(gentleHintNote(kind));
                 playTone("hint", soundOn);
               }}
             >
-              Hint
+              Gentle hint
             </button>
             <button
               type="button"

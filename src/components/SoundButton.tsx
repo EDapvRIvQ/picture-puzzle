@@ -1,3 +1,5 @@
+import { soundButtonLabel } from "../sound";
+
 type SoundButtonProps = {
   on: boolean;
   onToggle: () => void;
@@ -6,7 +8,7 @@ type SoundButtonProps = {
 export function SoundButton({ on, onToggle }: SoundButtonProps) {
   return (
     <button type="button" className="header-button" aria-pressed={on} onClick={onToggle}>
-      {on ? "Sound on" : "Sound off"}
+      {soundButtonLabel(on)}
     </button>
   );
 }

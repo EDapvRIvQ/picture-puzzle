@@ -152,7 +152,9 @@ export function SlidingBoard({
           })}
         </div>
       </div>
-      <p className="hint">Tap a picture next to the empty spot, or use the arrow keys.</p>
+      {isSolved(tiles) ? null : (
+        <p className="hint">Tap a picture next to the empty spot, or use the arrow keys.</p>
+      )}
     </div>
   );
 }

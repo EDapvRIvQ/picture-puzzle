@@ -14,7 +14,8 @@ import {
 } from "./players";
 import { createScoreId } from "./score";
 import { newSeed } from "./random";
-import { seedStartersOnce, starterPicture, STARTERS } from "./starters";
+import { loadStarterPicture, seedStartersOnce, STARTERS } from "./starters";
+import { stopSounds } from "./sound";
 import { GalleryScreen } from "./screens/GalleryScreen";
 import { HomeScreen } from "./screens/HomeScreen";
 import { LeaderboardScreen } from "./screens/LeaderboardScreen";
@@ -156,12 +157,12 @@ export function App() {
         });
         return;
       }
-      const picture = starterPicture(starter.id);
+      const picture = await loadStarterPicture(starter.id);
       const meta = await saveLibraryPuzzle(starter.name, picture, { id: starter.id, createdAt: starter.createdAt });
       setScreen({ name: "setup", picture, puzzleId: meta.id, puzzleName: meta.name });
     } catch {
       try {
-        const picture = starterPicture(starter.id);
+        const picture = await loadStarterPicture(starter.id);
         setScreen({ name: "setup", picture, puzzleId: starter.id, puzzleName: starter.name });
       } catch {
         setError("That puzzle could not be opened.");
@@ -355,7 +356,12 @@ export function App() {
         player={activePlayer}
         {...playerProps}
         soundOn={soundOn}
-        onToggleSound={() => setSoundOn((value) => !value)}
+        onToggleSound={() =>
+          setSoundOn((value) => {
+            if (value) stopSounds();
+            return !value;
+          })
+        }
         onNewPicture={goHome}
         onChangeCount={() =>
           setScreen({

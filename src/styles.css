@@ -374,7 +374,8 @@ label.action {
   color: #7a4b2a;
   font-weight: 700;
   text-decoration: underline;
-  min-height: 44px;
+  min-height: 64px;
+  padding: 8px 4px;
 }
 
 .play-header {
@@ -391,7 +392,7 @@ label.action {
 
 .header-button,
 .hold-button {
-  min-height: 52px;
+  min-height: 64px;
   box-shadow: 0 5px 0 #ead8c2;
 }
 
@@ -462,6 +463,46 @@ label.action {
   background: #fff1dc;
 }
 
+.level-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 14px;
+}
+
+.level-choice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 88px;
+  padding: 14px 18px;
+  border: 3px solid transparent;
+  border-radius: 18px;
+  background: #fffaf3;
+  color: #2c2118;
+  font: inherit;
+  font-weight: 800;
+  font-size: 1.7rem;
+  box-shadow: 0 8px 0 #ead8c2;
+  text-align: left;
+}
+
+.level-choice .level-pieces {
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+
+.level-choice.selected {
+  border-color: #2c2118;
+  background: #fff1dc;
+}
+
+.level-stack + .choice-row {
+  margin-top: 12px;
+}
+
 .count-panel {
   align-items: center;
   margin-top: 14px;
@@ -517,13 +558,19 @@ label.action {
 
 .play-tools {
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
   gap: 10px;
 }
 
 .play-tools .action {
   flex: 1;
   min-width: 140px;
+}
+
+.hint-button {
+  min-height: 76px;
+  font-size: 1.45rem;
+  background: #fff1dc;
 }
 
 .guide p {
@@ -658,6 +705,28 @@ label.action {
 .win-banner {
   background: #2f7d4a;
   color: white;
+  scroll-margin-top: 12px;
+}
+
+.win-banner.is-party {
+  animation: record-pop 0.6s ease;
+}
+
+.win-party {
+  position: relative;
+  height: 64px;
+  margin: -4px 0 8px;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.confetti {
+  position: absolute;
+  top: -16px;
+  width: 14px;
+  height: 18px;
+  border-radius: 4px;
+  animation: confetti-fall 2.2s ease-in forwards;
 }
 
 .name-field {
@@ -975,9 +1044,18 @@ label.action {
   font-size: 1.6rem;
 }
 
+.starter-group {
+  margin-top: 16px;
+}
+
+.starter-group h3 {
+  margin: 0;
+  font-size: 1.35rem;
+}
+
 .starter-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(auto-fit, minmax(148px, 1fr));
   gap: 12px;
   margin-top: 10px;
 }
@@ -1036,6 +1114,17 @@ label.action {
   outline-offset: 3px;
 }
 
+@keyframes confetti-fall {
+  0% {
+    transform: translateY(0) rotate(0deg);
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(78px) rotate(160deg);
+    opacity: 0;
+  }
+}
+
 @keyframes record-pop {
   0% {
     transform: scale(0.7);
@@ -1063,8 +1152,8 @@ label.action {
     grid-template-columns: 1fr 1fr;
   }
 
-  .starter-grid {
-    grid-template-columns: repeat(4, 1fr);
+  .play-tools {
+    flex-direction: row;
   }
 }
 
@@ -1101,6 +1190,22 @@ label.action {
     grid-column: auto;
   }
 
+  .play-layout > .play-tools {
+    order: 1;
+  }
+
+  .play-layout > .play-note {
+    order: 2;
+  }
+
+  .play-layout > .puzzle-column {
+    order: 3;
+  }
+
+  .play-layout > .guide {
+    order: 4;
+  }
+
   .guide {
     display: block;
   }
@@ -1108,6 +1213,12 @@ label.action {
   .guide img {
     width: min(100%, 220px);
     margin-bottom: 8px;
+  }
+
+  .preview-frame {
+    width: 100%;
+    max-height: 150px;
+    object-fit: cover;
   }
 
   .board-frame {
@@ -1121,15 +1232,22 @@ label.action {
   .slot.pulse,
   .record-pop,
   .sticker-pop,
+  .win-banner.is-party,
+  .confetti,
   .tray-piece.hint-piece,
   .sliding-tile.hint-tile,
   .placed-piece.pop,
   .action,
   .header-button,
   .choice,
+  .level-choice,
   .hold-button {
     animation: none;
     transition: none;
+  }
+
+  .confetti {
+    display: none;
   }
 }
 

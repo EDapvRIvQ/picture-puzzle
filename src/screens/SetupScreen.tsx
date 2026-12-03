@@ -74,30 +74,32 @@ export function SetupScreen({
               Sliding
             </button>
           </div>
-          <div className="choice-row" role="group" aria-label="How many pieces">
+          <div className="level-stack" role="group" aria-label="How hard">
             {PRESETS.map((preset) => (
               <button
                 key={preset.id}
                 type="button"
-                className={presetId === preset.id ? "choice selected" : "choice"}
+                className={presetId === preset.id ? "level-choice selected" : "level-choice"}
                 aria-pressed={presetId === preset.id}
                 onClick={() => {
                   setPresetId(preset.id);
                   setCount(preset.count);
                 }}
               >
-                {preset.label}
-                <span>{preset.count}</span>
+                <span className="level-name">{preset.label}</span>
+                <span className="level-pieces">{preset.pieces}</span>
               </button>
             ))}
+          </div>
+          <div className="choice-row">
             <button
               type="button"
               className={presetId === "custom" ? "choice selected" : "choice"}
               aria-pressed={presetId === "custom"}
               onClick={() => setPresetId("custom")}
             >
-              My number
-              <span>{presetId === "custom" ? count : "Pick"}</span>
+              Pick a number
+              <span>{presetId === "custom" ? count : "You choose"}</span>
             </button>
           </div>
           {presetId === "custom" ? (
