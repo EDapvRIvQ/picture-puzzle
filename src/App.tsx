@@ -30,6 +30,7 @@ import {
   type SavedGame,
   type SavedPicture,
 } from "./storage";
+import { applyTheme, loadTheme, saveTheme } from "./themes";
 import type { PuzzleKind } from "./types";
 import { assertNever } from "./types";
 
@@ -97,6 +98,7 @@ export function App() {
   const [pictures, setPictures] = useState<SavedPicture[]>([]);
   const [puzzles, setPuzzles] = useState<LibraryPuzzle[]>([]);
   const [playerName, setPlayerName] = useState(loadPlayerName);
+  const [themeId, setThemeId] = useState(loadTheme);
 
   useEffect(() => {
     try {
@@ -109,6 +111,11 @@ export function App() {
   useEffect(() => {
     savePlayerName(playerName);
   }, [playerName]);
+
+  useEffect(() => {
+    applyTheme(themeId);
+    saveTheme(themeId);
+  }, [themeId]);
 
   useEffect(() => {
     keepDataOnThisComputer();
@@ -374,6 +381,8 @@ export function App() {
         onScoreboard={() => setScreen({ name: "scores", returnGame: null })}
         onExport={onExport}
         onImport={onImport}
+        themeId={themeId}
+        onTheme={setThemeId}
       />
     );
   }

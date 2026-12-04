@@ -64,6 +64,7 @@ const PICTURES = "pictures";
 const PUZZLES = "puzzles";
 const KEY = "current";
 const NAME_KEY = "picture-puzzle-player";
+const THEME_KEY = "picture-puzzle-theme";
 const SCORES_KEY = "picture-puzzle-scores";
 const GAME_KEY = "picture-puzzle-game";
 
@@ -82,6 +83,7 @@ type BackupFile = {
   scores: ScoreEntry[];
   playerName: string;
   game: SavedGame | null;
+  theme?: string | null;
 };
 
 function openDb(): Promise<IDBDatabase> {
@@ -256,6 +258,25 @@ export function savePlayerName(name: string): void {
     localStorage.setItem(NAME_KEY, name.slice(0, 24));
   } catch {
     // The name can stay on the page when storage is blocked.
+  }
+}
+
+export function loadThemeChoice(): string | null {
+  try {
+    const value = localStorage.getItem(THEME_KEY)?.trim() ?? "";
+    return value ? value.slice(0, 24) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveThemeChoice(id: string): void {
+  try {
+    const trimmed = id.trim().slice(0, 24);
+    if (!trimmed) return;
+    localStorage.setItem(THEME_KEY, trimmed);
+  } catch {
+    // The look can stay on the page when storage is blocked.
   }
 }
 
@@ -504,6 +525,7 @@ function isBackup(value: unknown): value is BackupFile {
     return false;
   }
   if (backup.playerName !== undefined && typeof backup.playerName !== "string") return false;
+  if (backup.theme !== undefined && backup.theme !== null && typeof backup.theme !== "string") return false;
   if (backup.game !== undefined && backup.game !== null && !isSavedGame(backup.game)) return false;
   return backup.pictures.every(isBackupPicture) && backup.puzzles.every(isLibraryPuzzle) && backup.scores.every(isScoreEntry);
 }
@@ -525,6 +547,7 @@ export async function exportBackup(): Promise<string> {
     scores: await listScores(),
     playerName: loadPlayerName(),
     game: await loadGame(),
+    theme: loadThemeChoice(),
   };
   return JSON.stringify(backup);
 }
@@ -549,6 +572,7 @@ export async function importBackup(json: string): Promise<void> {
     for (const puzzle of parsed.puzzles) await saveLibraryPuzzle(puzzle);
     for (const entry of parsed.scores) await addScore(entry);
     if (parsed.playerName) savePlayerName(parsed.playerName);
+    if (typeof parsed.theme === "string" && parsed.theme.trim()) saveThemeChoice(parsed.theme);
     if (parsed.game) await saveGame(parsed.game);
   } catch (error) {
     if (error instanceof Error && (error.message === BACKUP_OPEN_MESSAGE || error.message === KID_STORAGE_MESSAGE)) throw error;
