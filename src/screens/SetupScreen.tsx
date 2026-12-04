@@ -67,7 +67,7 @@ export function SetupScreen({ picture, busy, onBack, onStart }: SetupScreenProps
                 }}
               >
                 {preset.label}
-                <span>{preset.count}</span>
+                <span className="choice-note">{preset.count}</span>
               </button>
             ))}
             <button
@@ -77,7 +77,7 @@ export function SetupScreen({ picture, busy, onBack, onStart }: SetupScreenProps
               onClick={() => setPresetId("custom")}
             >
               My number
-              <span>{presetId === "custom" ? count : "Pick"}</span>
+              <span className="choice-note">{presetId === "custom" ? count : "Pick"}</span>
             </button>
           </div>
           {presetId === "custom" ? (

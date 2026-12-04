@@ -4,7 +4,9 @@ import { describeLayout, LAYOUTS, layoutForCount, stepCount } from "./layouts";
 import { photosFromFileList, scanNote } from "./photos";
 import { mulberry32 } from "./random";
 import { bestRecords, formatClock, mergeScoreEntries, scorePuzzle, totalsByName, type ScoreEntry } from "./score";
-import { FUN_PLAYERS, funPlayerByName } from "./funNames";
+import { hasAvatar } from "./avatars";
+import { planFinishCelebration } from "./celebration";
+import { FUN_PLAYERS, LEGACY_FUN_PLAYERS, funPlayerByName } from "./funNames";
 import { isSolved, mixTiles, neighborIndexes, slideDirection, slideTile, solvedTiles } from "./sliding";
 
 describe("layouts", () => {
@@ -132,11 +134,46 @@ describe("scores", () => {
 
 describe("fun names", () => {
   it("offers pictured fun names and finds one by the name a kid picked", () => {
-    expect(FUN_PLAYERS.length).toBeGreaterThan(3);
-    expect(FUN_PLAYERS.every((player) => player.picture.length > 0 && player.name.includes(" "))).toBe(true);
+    expect(FUN_PLAYERS.length).toBeGreaterThanOrEqual(16);
+    expect(FUN_PLAYERS.every((player) => player.picture.length > 0 && player.name.includes(" ") && player.name.length <= 24)).toBe(true);
     expect(new Set(FUN_PLAYERS.map((player) => player.id)).size).toBe(FUN_PLAYERS.length);
+    expect(new Set(FUN_PLAYERS.map((player) => player.picture)).size).toBe(FUN_PLAYERS.length);
+    expect(FUN_PLAYERS.every((player) => hasAvatar(player.id))).toBe(true);
     expect(funPlayerByName("sunny fox")?.picture).toBe(funPlayerByName("Sunny Fox")?.picture);
+    expect(funPlayerByName("giggly goose")?.id).toBe("goose");
     expect(funPlayerByName("someone else")).toBeNull();
+  });
+
+  it("still matches the fun names that older scores were saved with", () => {
+    expect(LEGACY_FUN_PLAYERS.map((player) => [player.id, player.name])).toEqual([
+      ["fox", "Sunny Fox"],
+      ["bear", "Brave Bear"],
+      ["cat", "Cosmic Cat"],
+      ["turtle", "Tiny Turtle"],
+      ["hedgehog", "Happy Hedgehog"],
+      ["bunny", "Bouncy Bunny"],
+      ["panda", "Puzzle Panda"],
+      ["duck", "Daring Duck"],
+    ]);
+    for (const player of LEGACY_FUN_PLAYERS) {
+      expect(funPlayerByName(player.name)?.id).toBe(player.id);
+      expect(hasAvatar(player.id)).toBe(true);
+    }
+  });
+});
+
+describe("finish celebration", () => {
+  it("plays a finish sound and confetti when sound is on", () => {
+    expect(planFinishCelebration({ soundOn: true, reducedMotion: false })).toEqual({ sound: "win", confetti: true });
+  });
+
+  it("keeps the celebration quiet when sound is off", () => {
+    expect(planFinishCelebration({ soundOn: false, reducedMotion: false })).toEqual({ sound: null, confetti: true });
+  });
+
+  it("skips moving confetti when motion is reduced", () => {
+    expect(planFinishCelebration({ soundOn: true, reducedMotion: true })).toEqual({ sound: "win", confetti: false });
+    expect(planFinishCelebration({ soundOn: false, reducedMotion: true })).toEqual({ sound: null, confetti: false });
   });
 });
 

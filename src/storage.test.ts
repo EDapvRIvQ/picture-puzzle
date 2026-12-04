@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { IDBFactory } from "fake-indexeddb";
+import { funPlayerByName } from "./funNames";
 import type { ScoreEntry } from "./score";
 import {
   BACKUP_OPEN_MESSAGE,
@@ -135,6 +136,36 @@ describe("puzzle library", () => {
 
     expect((await listPictures()).map((picture) => picture.id)).toEqual(["pic-1"]);
     expect((await listLibraryPuzzles()).map((item) => item.id)).toEqual(["puzzle-2"]);
+  });
+});
+
+describe("saved scores from before the new names", () => {
+  it("loads an older score and the in-progress name", async () => {
+    memory.setItem(
+      "picture-puzzle-scores",
+      JSON.stringify([score("old", "Sunny Fox", 4, 30_000), score("older", "Puzzle Panda", 6, 40_000)]),
+    );
+    memory.setItem(
+      "picture-puzzle-game",
+      JSON.stringify({
+        version: 1,
+        name: "Sky.jpg",
+        dataUrl: "data:image/jpeg;base64,QQ==",
+        kind: "jigsaw",
+        cols: 2,
+        rows: 2,
+        seed: 3,
+        won: false,
+        playerName: "Brave Bear",
+      }),
+    );
+
+    const scores = await listScores();
+    expect(scores.map((entry) => entry.name)).toEqual(["Puzzle Panda", "Sunny Fox"]);
+    expect(funPlayerByName("Sunny Fox")?.id).toBe("fox");
+    expect(funPlayerByName("Puzzle Panda")?.picture).toBeTruthy();
+    expect((await loadGame())?.playerName).toBe("Brave Bear");
+    expect(funPlayerByName("Brave Bear")?.id).toBe("bear");
   });
 });
 
