@@ -142,6 +142,24 @@ describe("puzzle library", () => {
 });
 
 describe("best times and fewest moves", () => {
+  it("reloads fun names that were saved before the newer names existed", async () => {
+    const names = [
+      "Sunny Fox",
+      "Brave Bear",
+      "Cosmic Cat",
+      "Tiny Turtle",
+      "Happy Hedgehog",
+      "Bouncy Bunny",
+      "Puzzle Panda",
+      "Daring Duck",
+    ];
+    for (const [index, name] of names.entries()) {
+      await addScore(score(`saved-${index}`, name, 4, 30_000 + index));
+    }
+    const loaded = await listScores();
+    expect(loaded.map((entry) => entry.name).sort()).toEqual([...names].sort());
+  });
+
   it("remembers the best time and the fewest moves after a reload", async () => {
     await addScore(score("slow", "Sunny Fox", 4, 120_000));
     await addScore(score("fast", "Brave Bear", 20, 10_000));

@@ -19,14 +19,21 @@ type Drag = {
   pointerId: number;
   offsetX: number;
   offsetY: number;
+  startX: number;
+  startY: number;
   width: number;
   height: number;
+  moved: boolean;
+  piece: JigsawPiece;
 };
+
+const TAP_SLOP = 12;
 
 export function JigsawBoard({ pieces, cols, rows, initial, soundOn, onChange, onMove, onWin }: JigsawBoardProps) {
   const [placed, setPlaced] = useState<number[]>(initial.placed);
   const [tray, setTray] = useState<number[]>(initial.tray);
   const [draggingId, setDraggingId] = useState<number | null>(null);
+  const [selectedId, setSelectedId] = useState<number | null>(null);
   const [pulseId, setPulseId] = useState<number | null>(null);
   const [boardSize, setBoardSize] = useState({ width: 640, height: 420 });
   const frameRef = useRef<HTMLDivElement>(null);
@@ -82,6 +89,26 @@ export function JigsawBoard({ pieces, cols, rows, initial, soundOn, onChange, on
     return () => window.clearTimeout(timeout);
   }, [pulseId]);
 
+  const placePiece = (id: number) => {
+    if (placedRef.current.includes(id)) return;
+    const nextPlaced = [...placedRef.current, id];
+    const nextTray = trayRef.current.filter((pieceId) => pieceId !== id);
+    placedRef.current = nextPlaced;
+    trayRef.current = nextTray;
+    setPlaced(nextPlaced);
+    setTray(nextTray);
+    setSelectedId(null);
+    setDraggingId(null);
+    missesRef.current[id] = 0;
+    playTone("snap", soundRef.current);
+    onMoveRef.current();
+  };
+
+  const selectPiece = (id: number) => {
+    setSelectedId(id);
+    setPulseId(id);
+  };
+
   useEffect(() => {
     const hideFloater = () => {
       const floater = floaterRef.current;
@@ -90,9 +117,30 @@ export function JigsawBoard({ pieces, cols, rows, initial, soundOn, onChange, on
       setDraggingId(null);
     };
 
+    const showFloater = (drag: Drag, piece: JigsawPiece) => {
+      const floater = floaterRef.current;
+      const image = floater?.querySelector("canvas");
+      if (!(floater && image instanceof HTMLCanvasElement)) return;
+      image.width = piece.canvas.width;
+      image.height = piece.canvas.height;
+      image.getContext("2d")?.drawImage(piece.canvas, 0, 0);
+      image.style.width = `${drag.width}px`;
+      image.style.height = `${drag.height}px`;
+      floater.hidden = false;
+      floater.style.transform = `translate3d(${drag.startX - drag.offsetX}px, ${drag.startY - drag.offsetY}px, 0)`;
+    };
+
     const move = (event: PointerEvent) => {
       const drag = dragRef.current;
       if (!drag || event.pointerId !== drag.pointerId) return;
+      const distance = Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY);
+      if (!drag.moved && distance < TAP_SLOP) return;
+      if (!drag.moved) {
+        drag.moved = true;
+        showFloater(drag, drag.piece);
+        setDraggingId(drag.id);
+      }
+      event.preventDefault();
       const floater = floaterRef.current;
       if (!floater) return;
       floater.style.transform = `translate3d(${event.clientX - drag.offsetX}px, ${event.clientY - drag.offsetY}px, 0)`;
@@ -102,11 +150,19 @@ export function JigsawBoard({ pieces, cols, rows, initial, soundOn, onChange, on
       const drag = dragRef.current;
       if (!drag || event.pointerId !== drag.pointerId) return;
       const cancelled = event.type === "pointercancel";
+      const moved = drag.moved;
+      const id = drag.id;
       hideFloater();
       if (cancelled) return;
-      onMoveRef.current();
-      const slot = document.querySelector(`[data-slot="${drag.id}"]`);
-      if (!(slot instanceof HTMLElement)) return;
+      if (!moved) {
+        selectPiece(id);
+        return;
+      }
+      const slot = document.querySelector(`[data-slot="${id}"]`);
+      if (!(slot instanceof HTMLElement)) {
+        onMoveRef.current();
+        return;
+      }
       const rect = slot.getBoundingClientRect();
       const minSide = Math.min(rect.width, rect.height);
       const within = (pad: number) =>
@@ -114,21 +170,19 @@ export function JigsawBoard({ pieces, cols, rows, initial, soundOn, onChange, on
         event.clientX <= rect.right + pad &&
         event.clientY >= rect.top - pad &&
         event.clientY <= rect.bottom + pad;
-      if (within(Math.max(18, minSide * 0.35))) {
-        setPlaced((current) => (current.includes(drag.id) ? current : [...current, drag.id]));
-        setTray((current) => current.filter((id) => id !== drag.id));
-        missesRef.current[drag.id] = 0;
-        playTone("snap", soundRef.current);
+      if (within(Math.max(24, minSide * 0.45))) {
+        placePiece(id);
         return;
       }
-      if (within(Math.max(36, minSide * 0.9))) {
-        const misses = (missesRef.current[drag.id] ?? 0) + 1;
-        missesRef.current[drag.id] = misses;
-        if (misses >= 3) setPulseId(drag.id);
+      onMoveRef.current();
+      if (within(Math.max(48, minSide))) {
+        const misses = (missesRef.current[id] ?? 0) + 1;
+        missesRef.current[id] = misses;
+        if (misses >= 3) setPulseId(id);
       }
     };
 
-    window.addEventListener("pointermove", move);
+    window.addEventListener("pointermove", move, { passive: false });
     window.addEventListener("pointerup", finish);
     window.addEventListener("pointercancel", finish);
     return () => {
@@ -147,21 +201,13 @@ export function JigsawBoard({ pieces, cols, rows, initial, soundOn, onChange, on
       pointerId: event.pointerId,
       offsetX: event.clientX - rect.left,
       offsetY: event.clientY - rect.top,
+      startX: event.clientX,
+      startY: event.clientY,
       width: rect.width,
       height: rect.height,
+      moved: false,
+      piece,
     };
-    const floater = floaterRef.current;
-    const image = floater?.querySelector("canvas");
-    if (floater && image instanceof HTMLCanvasElement) {
-      image.width = piece.canvas.width;
-      image.height = piece.canvas.height;
-      image.getContext("2d")?.drawImage(piece.canvas, 0, 0);
-      image.style.width = `${rect.width}px`;
-      image.style.height = `${rect.height}px`;
-      floater.hidden = false;
-      floater.style.transform = `translate3d(${rect.left}px, ${rect.top}px, 0)`;
-    }
-    setDraggingId(piece.id);
   };
 
   const cellW = boardSize.width / cols;
@@ -174,10 +220,14 @@ export function JigsawBoard({ pieces, cols, rows, initial, soundOn, onChange, on
           {pieces.map((piece) => {
             const scale = cellW / piece.cellWidth;
             const placedHere = placed.includes(piece.id);
+            const chosen = selectedId === piece.id && !placedHere;
+            const slotClass = ["slot", pulseId === piece.id || chosen ? "pulse" : "", chosen ? "chosen" : ""]
+              .filter(Boolean)
+              .join(" ");
             return (
               <div
                 key={piece.id}
-                className={pulseId === piece.id ? "slot pulse" : "slot"}
+                className={slotClass}
                 data-slot={piece.id}
                 style={{
                   left: piece.col * cellW,
@@ -198,30 +248,44 @@ export function JigsawBoard({ pieces, cols, rows, initial, soundOn, onChange, on
                     }}
                   />
                 ) : null}
+                {chosen ? (
+                  <button type="button" className="slot-target" aria-label="Put the piece here" onClick={() => placePiece(piece.id)}>
+                    Here
+                  </button>
+                ) : null}
               </div>
             );
           })}
         </div>
       </div>
-      <div className="tray" aria-label="Loose pieces">
-        {tray.map((id) => {
-          const piece = byId.get(id);
-          if (!piece) return null;
-          const displayHeight = 96;
-          const displayWidth = displayHeight * (piece.canvas.width / piece.canvas.height);
-          return (
-            <button
-              key={id}
-              type="button"
-              className={draggingId === id ? "tray-piece is-dragging" : "tray-piece"}
-              data-piece={id}
-              aria-label={`Piece in row ${piece.row + 1}, column ${piece.col + 1}`}
-              onPointerDown={(event) => startDrag(event, piece)}
-            >
-              <CanvasView canvas={piece.canvas} style={{ width: displayWidth, height: displayHeight }} />
-            </button>
-          );
-        })}
+      <div className="piece-dock">
+        <div className="tray" aria-label="Loose pieces">
+          {tray.map((id) => {
+            const piece = byId.get(id);
+            if (!piece) return null;
+            const displayHeight = 64;
+            const displayWidth = Math.max(48, displayHeight * (piece.canvas.width / piece.canvas.height));
+            const selected = selectedId === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                className={draggingId === id ? "tray-piece is-dragging" : selected ? "tray-piece is-selected" : "tray-piece"}
+                data-piece={id}
+                aria-pressed={selected}
+                aria-label={`Piece in row ${piece.row + 1}, column ${piece.col + 1}`}
+                onPointerDown={(event) => startDrag(event, piece)}
+                onClick={(event) => {
+                  if (event.detail !== 0) return;
+                  selectPiece(id);
+                }}
+              >
+                <CanvasView canvas={piece.canvas} style={{ width: displayWidth, height: displayHeight }} />
+              </button>
+            );
+          })}
+        </div>
+        <p className="hint">Drag or tap a piece onto the orange spot.</p>
       </div>
       <div className="floater" ref={floaterRef} hidden>
         <canvas />
