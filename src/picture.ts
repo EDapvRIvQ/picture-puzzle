@@ -42,8 +42,12 @@ export function pictureDataUrl(picture: Picture): string {
 }
 
 export function pictureBlob(picture: Picture): Promise<Blob> {
+  return canvasToJpegBlob(picture.canvas);
+}
+
+export function canvasToJpegBlob(canvas: HTMLCanvasElement, quality = 0.85): Promise<Blob> {
   return new Promise((resolve, reject) => {
-    picture.canvas.toBlob(
+    canvas.toBlob(
       (blob) => {
         if (!blob) {
           reject(new Error("Could not save the picture"));
@@ -52,7 +56,7 @@ export function pictureBlob(picture: Picture): Promise<Blob> {
         resolve(blob);
       },
       "image/jpeg",
-      0.85,
+      quality,
     );
   });
 }

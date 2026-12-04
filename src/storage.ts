@@ -57,11 +57,12 @@ export const BACKUP_OPEN_MESSAGE =
   "That backup could not be opened. Ask a grown-up to pick the backup file again.";
 
 const DB_NAME = "picture-puzzle";
-const DB_VERSION = 3;
+const DB_VERSION = 4;
 const STORE = "games";
 const SCORES = "scores";
 const PICTURES = "pictures";
 const PUZZLES = "puzzles";
+export const PHOTO_LIBRARY_STORE = "photo-library";
 const KEY = "current";
 const NAME_KEY = "picture-puzzle-player";
 const THEME_KEY = "picture-puzzle-theme";
@@ -86,7 +87,7 @@ type BackupFile = {
   theme?: string | null;
 };
 
-function openDb(): Promise<IDBDatabase> {
+export function openDb(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
     let request: IDBOpenDBRequest;
     try {
@@ -101,13 +102,14 @@ function openDb(): Promise<IDBDatabase> {
       if (!db.objectStoreNames.contains(SCORES)) db.createObjectStore(SCORES);
       if (!db.objectStoreNames.contains(PICTURES)) db.createObjectStore(PICTURES);
       if (!db.objectStoreNames.contains(PUZZLES)) db.createObjectStore(PUZZLES);
+      if (!db.objectStoreNames.contains(PHOTO_LIBRARY_STORE)) db.createObjectStore(PHOTO_LIBRARY_STORE);
     };
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error ?? new Error("Could not open saves"));
   });
 }
 
-function requestToPromise<T>(request: IDBRequest<T>): Promise<T> {
+export function requestToPromise<T>(request: IDBRequest<T>): Promise<T> {
   return new Promise((resolve, reject) => {
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error ?? new Error("Could not use saves"));
@@ -339,6 +341,42 @@ export function keepDataOnThisComputer(): void {
   const storage = navigator.storage;
   if (!storage?.persist) return;
   void storage.persist().catch(() => undefined);
+}
+
+export function savedScores(): ScoreEntry[] {
+  return readLocalScores();
+}
+
+export async function storeScores(entries: ScoreEntry[]): Promise<void> {
+  writeLocalScores(entries);
+  const db = await openDb();
+  try {
+    const transaction = db.transaction(SCORES, "readwrite");
+    const done = transactionDone(transaction);
+    const store = transaction.objectStore(SCORES);
+    store.clear();
+    for (const entry of entries) store.put(entry, entry.id);
+    await done;
+  } finally {
+    db.close();
+  }
+}
+
+export async function deleteScoresForPuzzle(puzzleId: string): Promise<void> {
+  const current = readLocalScores();
+  const removed = current.filter((score) => score.puzzleId === puzzleId);
+  writeLocalScores(current.filter((score) => score.puzzleId !== puzzleId));
+  if (removed.length === 0) return;
+  const db = await openDb();
+  try {
+    const transaction = db.transaction(SCORES, "readwrite");
+    const done = transactionDone(transaction);
+    const store = transaction.objectStore(SCORES);
+    for (const score of removed) store.delete(score.id);
+    await done;
+  } finally {
+    db.close();
+  }
 }
 
 export async function listScores(): Promise<ScoreEntry[]> {

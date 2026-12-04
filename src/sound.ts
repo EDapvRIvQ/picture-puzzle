@@ -1,4 +1,4 @@
-export type SoundKind = "snap" | "slide" | "win";
+export type SoundKind = "snap" | "slide" | "win" | "hint";
 
 export type CelebrationVisual = "confetti" | "still";
 
@@ -65,6 +65,15 @@ export function playTone(kind: SoundKind, enabled: boolean): void {
   }
   if (kind === "slide") {
     blip(ctx, now, calm ? 320 : 294, calm ? 0.06 : 0.08, PEAK * 0.7, "triangle");
+    return;
+  }
+  if (kind === "hint") {
+    if (calm) {
+      blip(ctx, now, 440, 0.08, PEAK * 0.7, "sine");
+      return;
+    }
+    blip(ctx, now, 440, 0.1, PEAK * 0.8, "sine");
+    blip(ctx, now + 0.12, 554, 0.1, PEAK * 0.7, "sine");
     return;
   }
   if (kind === "win") {
