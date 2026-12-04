@@ -15,9 +15,12 @@ import {
   listPictures,
   listScores,
   loadGame,
+  loadPlayerName,
+  loadThemeChoice,
   saveGame,
   saveLibraryPuzzle,
   savePicture,
+  saveThemeChoice,
   type LibraryPuzzle,
 } from "./storage";
 
@@ -212,6 +215,63 @@ describe("backup", () => {
 
   it("rejects a file that is not a backup", async () => {
     await expect(importBackup("nope")).rejects.toThrow(BACKUP_OPEN_MESSAGE);
+  });
+});
+
+describe("themes on this computer", () => {
+  it("saves a theme and reads it back", () => {
+    expect(loadThemeChoice()).toBeNull();
+    saveThemeChoice("ocean");
+    expect(loadThemeChoice()).toBe("ocean");
+  });
+
+  it("loads a puzzle and scores saved before themes existed", async () => {
+    localStorage.setItem(
+      "picture-puzzle-game",
+      JSON.stringify({
+        version: 1,
+        name: "Old photo",
+        dataUrl: "data:image/png;base64,QQ==",
+        kind: "jigsaw",
+        cols: 3,
+        rows: 2,
+        seed: 4,
+        won: false,
+      }),
+    );
+    localStorage.setItem("picture-puzzle-scores", JSON.stringify([score("old", "Sunny Fox", 2, 5000)]));
+
+    expect((await loadGame())?.name).toBe("Old photo");
+    expect((await listScores()).map((entry) => entry.id)).toEqual(["old"]);
+    expect(loadThemeChoice()).toBeNull();
+  });
+
+  it("opens a backup saved before themes existed", async () => {
+    saveThemeChoice("ocean");
+    await importBackup(
+      JSON.stringify({
+        version: 1,
+        exportedAt: 1,
+        pictures: [],
+        puzzles: [],
+        scores: [],
+        playerName: "Sunny Fox",
+      }),
+    );
+
+    expect(loadThemeChoice()).toBe("ocean");
+    expect(loadPlayerName()).toBe("Sunny Fox");
+  });
+
+  it("puts the saved theme in a backup and restores it", async () => {
+    saveThemeChoice("farm");
+    const json = await exportBackup();
+    memory.clear();
+    vi.stubGlobal("indexedDB", new IDBFactory());
+
+    expect(loadThemeChoice()).toBeNull();
+    await importBackup(json);
+    expect(loadThemeChoice()).toBe("farm");
   });
 });
 

@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { FunNamePicker } from "../components/FunNamePicker";
+import { ThemePicker } from "../components/ThemePicker";
 import { funPlayerByName } from "../funNames";
+import type { ThemeId } from "../themes";
 import { canPickDirectory } from "../photos";
 import { formatClock, totalsByName, type PlayerTotal } from "../score";
 import { listScores, type LibraryPuzzle, type SavedGame, type SavedPicture } from "../storage";
@@ -26,6 +28,8 @@ type HomeScreenProps = {
   onScoreboard: () => void;
   onExport: () => void;
   onImport: (file: File) => void;
+  themeId: ThemeId;
+  onTheme: (id: ThemeId) => void;
 };
 
 export function HomeScreen({
@@ -49,6 +53,8 @@ export function HomeScreen({
   onScoreboard,
   onExport,
   onImport,
+  themeId,
+  onTheme,
 }: HomeScreenProps) {
   const folderSupported = canPickDirectory();
   const [folderInput, setFolderInput] = useState<HTMLInputElement | null>(null);
@@ -76,6 +82,7 @@ export function HomeScreen({
         <h1 tabIndex={-1}>Picture puzzle</h1>
         <p className="lede">Pick a photo from a camera card and turn it into a puzzle.</p>
       </header>
+      <ThemePicker themeId={themeId} onTheme={onTheme} />
       <section className="continue-card home-name">
         <FunNamePicker name={playerName} onName={onPlayerName} />
         <p>{mine ? <PlayerLine total={mine} /> : "Finish a puzzle to earn a star and points."}</p>
@@ -147,7 +154,7 @@ export function HomeScreen({
           Try a sample picture
         </button>
       </div>
-      <p className="hint">Pictures you open, puzzles, and scores stay on this computer.</p>
+      <p className="hint">Pictures you open, puzzles, scores, and the look you pick stay on this computer.</p>
       {folderSupported ? null : (
         <p className="hint">This browser opens a camera card as a folder. Choose the card, or the DCIM folder inside it.</p>
       )}
