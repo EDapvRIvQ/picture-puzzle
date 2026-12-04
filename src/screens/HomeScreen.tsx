@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { FunNamePicker } from "../components/FunNamePicker";
-import { funPlayerByName } from "../funNames";
+import { ConfirmDialog } from "../components/ConfirmDialog";
+import { FunNamePicker, FunPlayerLabel } from "../components/FunNamePicker";
 import { canPickDirectory } from "../photos";
 import { formatClock, totalsByName, type PlayerTotal } from "../score";
 import { listScores, type LibraryPuzzle, type SavedGame, type SavedPicture } from "../storage";
@@ -54,6 +54,7 @@ export function HomeScreen({
   const [folderInput, setFolderInput] = useState<HTMLInputElement | null>(null);
   const [totals, setTotals] = useState<PlayerTotal[]>([]);
   const [confirmRemove, setConfirmRemove] = useState<string | null>(null);
+  const [confirmForget, setConfirmForget] = useState(false);
   const mine = totals.find((total) => total.name.toLocaleLowerCase() === playerName.trim().toLocaleLowerCase());
   const otherPuzzles = puzzles.filter((puzzle) => puzzle.id !== saved?.puzzleId);
 
@@ -76,28 +77,6 @@ export function HomeScreen({
         <h1 tabIndex={-1}>Picture puzzle</h1>
         <p className="lede">Pick a photo from a camera card and turn it into a puzzle.</p>
       </header>
-      <section className="continue-card home-name">
-        <FunNamePicker name={playerName} onName={onPlayerName} />
-        <p>{mine ? <PlayerLine total={mine} /> : "Finish a puzzle to earn a star and points."}</p>
-        <button type="button" className="action" onClick={onScoreboard}>
-          Scoreboard
-        </button>
-      </section>
-      {error ? (
-        <p className="error-banner" role="alert">
-          {error}
-        </p>
-      ) : null}
-      {notice ? (
-        <p className="status-line" role="status">
-          {notice}
-        </p>
-      ) : null}
-      {busy ? (
-        <p className="status-line" role="status">
-          {busy}
-        </p>
-      ) : null}
       {saved ? (
         <section className="continue-card">
           <h2>Continue your puzzle</h2>
@@ -110,12 +89,15 @@ export function HomeScreen({
             <button type="button" className="action primary" onClick={onContinue}>
               Continue
             </button>
-            <button type="button" className="text-button" onClick={onForget}>
+            <button type="button" className="action" onClick={() => setConfirmForget(true)}>
               Remove saved puzzle
             </button>
           </div>
         </section>
       ) : null}
+      <section className="continue-card home-name">
+        <FunNamePicker name={playerName} onName={onPlayerName} />
+      </section>
       <div className="action-grid">
         <button
           type="button"
@@ -147,6 +129,27 @@ export function HomeScreen({
           Try a sample picture
         </button>
       </div>
+      <section className="continue-card home-name">
+        <p>{mine ? <PlayerLine total={mine} /> : "Finish a puzzle to earn a star and points."}</p>
+        <button type="button" className="action" onClick={onScoreboard}>
+          Scoreboard
+        </button>
+      </section>
+      {error ? (
+        <p className="error-banner" role="alert">
+          {error}
+        </p>
+      ) : null}
+      {notice ? (
+        <p className="status-line" role="status">
+          {notice}
+        </p>
+      ) : null}
+      {busy ? (
+        <p className="status-line" role="status">
+          {busy}
+        </p>
+      ) : null}
       <p className="hint">Pictures you open, puzzles, and scores stay on this computer.</p>
       {folderSupported ? null : (
         <p className="hint">This browser opens a camera card as a folder. Choose the card, or the DCIM folder inside it.</p>
@@ -236,6 +239,19 @@ export function HomeScreen({
           </label>
         </div>
       </details>
+      {confirmForget ? (
+        <ConfirmDialog
+          title="Remove the saved puzzle?"
+          body="The picture stays. You can start that puzzle again."
+          stayLabel="Keep it"
+          leaveLabel="Remove it"
+          onStay={() => setConfirmForget(false)}
+          onLeave={() => {
+            setConfirmForget(false);
+            onForget();
+          }}
+        />
+      ) : null}
     </div>
   );
 }
@@ -258,11 +274,9 @@ function PictureThumb({ picture, onOpen }: { picture: SavedPicture; onOpen: () =
 
 function PlayerLine({ total }: { total: PlayerTotal }) {
   const stars = total.stars === 1 ? "1 star" : `${total.stars} stars`;
-  const fun = funPlayerByName(total.name);
-  const label = fun ? `${fun.picture} ${fun.name}` : total.name;
   return (
     <>
-      {label} has {stars} and {total.points.toLocaleString()} points.
+      <FunPlayerLabel name={total.name} /> has {stars} and {total.points.toLocaleString()} points.
     </>
   );
 }

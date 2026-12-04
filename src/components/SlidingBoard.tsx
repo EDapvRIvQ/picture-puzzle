@@ -26,7 +26,7 @@ export function SlidingBoard({
   onWin,
 }: SlidingBoardProps) {
   const [tiles, setTiles] = useState(initialTiles);
-  const [boardSize, setBoardSize] = useState({ width: 640, height: 420 });
+  const [boardSize, setBoardSize] = useState({ width: 320, height: 220 });
   const frameRef = useRef<HTMLDivElement>(null);
   const tilesRef = useRef(tiles);
   tilesRef.current = tiles;
@@ -45,12 +45,22 @@ export function SlidingBoard({
     if (!element) return;
     const measure = () => {
       const maxWidth = element.clientWidth;
-      const maxHeight = element.clientHeight;
+      if (maxWidth < 20) return;
+      const fraction = window.innerHeight < 520 ? 0.34 : 0.42;
+      const maxHeight = Math.max(120, Math.min(window.innerHeight * fraction, 640));
       let width = maxWidth;
       let height = width / aspect;
       if (height > maxHeight) {
         height = maxHeight;
         width = height * aspect;
+      }
+      const tileW = width / cols;
+      const tileH = height / rows;
+      const tile = Math.min(tileW, tileH);
+      if (tile > 0 && tile < 48) {
+        const scale = 48 / tile;
+        width *= scale;
+        height *= scale;
       }
       setBoardSize({ width: Math.max(1, Math.floor(width)), height: Math.max(1, Math.floor(height)) });
     };
@@ -58,7 +68,7 @@ export function SlidingBoard({
     const observer = new ResizeObserver(measure);
     observer.observe(element);
     return () => observer.disconnect();
-  }, [aspect]);
+  }, [aspect, cols, rows]);
 
   useEffect(() => {
     onChangeRef.current(tiles);

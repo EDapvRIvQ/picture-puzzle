@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { funPlayerByName } from "../funNames";
+import { FunPlayerLabel } from "../components/FunNamePicker";
 import { bestRecords, formatClock, totalsByName, type BestRecord, type PlayerTotal, type ScoreEntry } from "../score";
 import { clearScores, listScores } from "../storage";
 
@@ -53,7 +53,7 @@ export function ScoreboardScreen({ onBack }: ScoreboardScreenProps) {
           {totals.map((total, index) => (
             <li key={total.name.toLocaleLowerCase()} className="score-row">
               <span>
-                {index + 1}. {playerLabel(total.name)}
+                {index + 1}. <FunPlayerLabel name={total.name} />
               </span>
               <PlayerScore total={total} />
             </li>
@@ -69,7 +69,7 @@ export function ScoreboardScreen({ onBack }: ScoreboardScreenProps) {
             {rows.slice(0, 8).map((row) => (
               <li key={row.id} className="score-row">
                 <span>
-                  {playerLabel(row.name)} · {row.kind === "jigsaw" ? "Jigsaw" : "Sliding"} · {row.pieceCount} pieces
+                  <FunPlayerLabel name={row.name} /> · {row.kind === "jigsaw" ? "Jigsaw" : "Sliding"} · {row.pieceCount} pieces
                 </span>
                 <span>
                   ★ {row.score.toLocaleString()} points · {formatClock(row.elapsedMs)} · {row.moves}{" "}
@@ -81,17 +81,12 @@ export function ScoreboardScreen({ onBack }: ScoreboardScreenProps) {
         </section>
       ) : null}
       {rows.length > 0 ? (
-        <button type="button" className="text-button" onClick={onClear}>
+        <button type="button" className="action score-clear" onClick={onClear}>
           {confirmClear ? "Yes, clear the scoreboard" : "Clear scoreboard"}
         </button>
       ) : null}
     </div>
   );
-}
-
-function playerLabel(name: string): string {
-  const fun = funPlayerByName(name);
-  return fun ? `${fun.picture} ${fun.name}` : name;
 }
 
 function puzzleLabel(record: BestRecord): string {
@@ -111,8 +106,10 @@ function RecordList({ title, records, mode }: { title: string; records: BestReco
             <span>{puzzleLabel(record)}</span>
             <span>
               {mode === "time"
-                ? `${formatClock(record.bestElapsedMs)} · ${playerLabel(record.bestElapsedName)}`
-                : `${record.bestMoves} ${record.bestMoves === 1 ? "move" : "moves"} · ${playerLabel(record.bestMovesName)}`}
+                ? <>{formatClock(record.bestElapsedMs)} · <FunPlayerLabel name={record.bestElapsedName} /></>
+                : <>
+                    {record.bestMoves} {record.bestMoves === 1 ? "move" : "moves"} · <FunPlayerLabel name={record.bestMovesName} />
+                  </>}
             </span>
           </li>
         ))}
