@@ -5,9 +5,10 @@ import { clearScores, listScores } from "../storage";
 
 type ScoreboardScreenProps = {
   onBack: () => void;
+  backLabel?: string;
 };
 
-export function ScoreboardScreen({ onBack }: ScoreboardScreenProps) {
+export function ScoreboardScreen({ onBack, backLabel = "Back" }: ScoreboardScreenProps) {
   const [rows, setRows] = useState<ScoreEntry[]>([]);
   const [confirmClear, setConfirmClear] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -36,7 +37,7 @@ export function ScoreboardScreen({ onBack }: ScoreboardScreenProps) {
     <div className="shell">
       <header className="hero">
         <button type="button" className="header-button" onClick={onBack}>
-          Back
+          {backLabel}
         </button>
         <h1 tabIndex={-1}>Scoreboard</h1>
         <p className="lede">Stars, points, best times, and fewest moves stay on this computer.</p>
@@ -53,7 +54,7 @@ export function ScoreboardScreen({ onBack }: ScoreboardScreenProps) {
           {totals.map((total, index) => (
             <li key={total.name.toLocaleLowerCase()} className="score-row">
               <span>
-                {index + 1}. {playerLabel(total.name)}
+                {index + 1}. <PlayerLabel name={total.name} />
               </span>
               <PlayerScore total={total} />
             </li>
@@ -69,7 +70,7 @@ export function ScoreboardScreen({ onBack }: ScoreboardScreenProps) {
             {rows.slice(0, 8).map((row) => (
               <li key={row.id} className="score-row">
                 <span>
-                  {playerLabel(row.name)} · {row.kind === "jigsaw" ? "Jigsaw" : "Sliding"} · {row.pieceCount} pieces
+                  <PlayerLabel name={row.name} /> · {row.kind === "jigsaw" ? "Jigsaw" : "Sliding"} · {row.pieceCount} pieces
                 </span>
                 <span>
                   ★ {row.score.toLocaleString()} points · {formatClock(row.elapsedMs)} · {row.moves}{" "}
@@ -89,9 +90,17 @@ export function ScoreboardScreen({ onBack }: ScoreboardScreenProps) {
   );
 }
 
-function playerLabel(name: string): string {
+function PlayerLabel({ name }: { name: string }) {
   const fun = funPlayerByName(name);
-  return fun ? `${fun.picture} ${fun.name}` : name;
+  if (!fun) return name;
+  return (
+    <>
+      <span className="score-avatar" aria-hidden="true">
+        {fun.picture}
+      </span>{" "}
+      {fun.name}
+    </>
+  );
 }
 
 function puzzleLabel(record: BestRecord): string {
@@ -110,9 +119,15 @@ function RecordList({ title, records, mode }: { title: string; records: BestReco
           <li key={`${mode}-${record.id}`} className="score-row">
             <span>{puzzleLabel(record)}</span>
             <span>
-              {mode === "time"
-                ? `${formatClock(record.bestElapsedMs)} · ${playerLabel(record.bestElapsedName)}`
-                : `${record.bestMoves} ${record.bestMoves === 1 ? "move" : "moves"} · ${playerLabel(record.bestMovesName)}`}
+              {mode === "time" ? (
+                <>
+                  {formatClock(record.bestElapsedMs)} · <PlayerLabel name={record.bestElapsedName} />
+                </>
+              ) : (
+                <>
+                  {record.bestMoves} {record.bestMoves === 1 ? "move" : "moves"} · <PlayerLabel name={record.bestMovesName} />
+                </>
+              )}
             </span>
           </li>
         ))}

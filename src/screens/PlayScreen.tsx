@@ -1,16 +1,19 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { Celebration } from "../components/Celebration";
 import { FunNamePicker } from "../components/FunNamePicker";
 import { JigsawBoard } from "../components/JigsawBoard";
+import { LeaveDialog } from "../components/LeaveDialog";
 import { SlidingBoard } from "../components/SlidingBoard";
 import { SoundButton } from "../components/SoundButton";
+import { funPlayerByName } from "../funNames";
 import { buildJigsaw } from "../jigsaw";
 import { describeLayout, type Layout } from "../layouts";
 import { pictureDataUrl, type Picture } from "../picture";
 import { createScoreId, formatClock, scorePuzzle } from "../score";
 import { downloadCanvas, renderSheet } from "../sheet";
 import { mixTiles } from "../sliding";
-import { playTone } from "../sound";
+import { triggerCelebration, type CelebrationVisual } from "../sound";
 import type { JigsawProgress, LibraryPuzzle, SavedGame } from "../storage";
 import { KID_STORAGE_MESSAGE, addScore, rememberGame, saveGame, saveLibraryPuzzle, updateScoreName } from "../storage";
 import type { PuzzleKind } from "../types";
@@ -31,7 +34,7 @@ type PlayScreenProps = {
   onNewPicture: () => void;
   onChangeCount: () => void;
   onPlayAgain: () => void;
-  onScoreboard: () => void;
+  onScoreboard: (game: SavedGame) => void;
 };
 
 function libraryPuzzleFromGame(game: SavedGame): LibraryPuzzle | null {
@@ -103,6 +106,9 @@ export function PlayScreen({
   const [scoreId, setScoreId] = useState<string | null>(resumedScoreId);
   const [saveRequest, setSaveRequest] = useState(0);
   const [sessionSeed, setSessionSeed] = useState(seed);
+  const [celebration, setCelebration] = useState<CelebrationVisual | "off">("off");
+  const [namesOpen, setNamesOpen] = useState(playerName.trim().length === 0);
+  const [leaveChoice, setLeaveChoice] = useState<null | "picture" | "count">(null);
   if (sessionSeed !== seed) {
     setSessionSeed(seed);
     setJigsawProgress(freshJigsaw);
@@ -112,6 +118,9 @@ export function PlayScreen({
     setElapsedMs(resumedElapsed);
     setScoreId(resumedScoreId);
     setSaveRequest(0);
+    setCelebration("off");
+    setNamesOpen(playerName.trim().length === 0);
+    setLeaveChoice(null);
   }
   const celebrated = useRef(resumeMatches && resume.won);
   const freshWin = useRef(false);
@@ -122,6 +131,7 @@ export function PlayScreen({
   const movesRef = useRef(moves);
   const wonRef = useRef(won);
   const scoredName = useRef<string | null>(null);
+  const scoreSave = useRef<Promise<void> | null>(null);
   const resultRef = useRef<{ moves: number; elapsedMs: number } | null>(
     resumeMatches && resume.won ? { moves: resumedMoves, elapsedMs: resumedElapsed } : null,
   );
@@ -131,6 +141,7 @@ export function PlayScreen({
     freshWin.current = false;
     recording.current = false;
     scoredName.current = null;
+    scoreSave.current = null;
     resultRef.current = resumeMatches && resume.won ? { moves: resumedMoves, elapsedMs: resumedElapsed } : null;
   }
   const [notice, setNotice] = useState<string | null>(null);
@@ -221,7 +232,7 @@ export function PlayScreen({
       elapsedMs: elapsedAtWin,
       savedAt: Date.now(),
     };
-    void addScore(entry)
+    scoreSave.current = addScore(entry)
       .then(() => {
         scoredName.current = trimmed;
         setScoreId(id);
@@ -260,7 +271,7 @@ export function PlayScreen({
       tiles: startingTiles ?? undefined,
     });
 
-  const leave = async (go: () => void) => {
+  const leave = async (go: () => void | Promise<void>) => {
     const game = latestGame.current;
     if (game) {
       try {
@@ -269,7 +280,8 @@ export function PlayScreen({
         setNotice(KID_STORAGE_MESSAGE);
       }
     }
-    go();
+    await scoreSave.current;
+    await go();
   };
 
   const onSaveProgress = () => {
@@ -301,12 +313,36 @@ export function PlayScreen({
     resultRef.current = { moves: movesRef.current, elapsedMs: elapsedAtWin };
     setElapsedMs(elapsedAtWin);
     setWon(true);
-    playTone("win", soundOn);
+    setNamesOpen(false);
+    setCelebration(triggerCelebration(soundOn));
     rememberScoreRef.current(playerName);
   };
 
   const onName = (value: string) => {
     onPlayerName(value.slice(0, 24));
+    if (value.trim()) setNamesOpen(false);
+  };
+
+  const openScoreboard = () => {
+    const game = latestGame.current;
+    if (!game) return;
+    void leave(() => onScoreboard(game));
+  };
+
+  const askLeave = (choice: "picture" | "count") => {
+    if (wonRef.current) {
+      if (choice === "picture") {
+        void leave(onNewPicture);
+        return;
+      }
+      if (choice === "count") {
+        void leave(onChangeCount);
+        return;
+      }
+      const finished: never = choice;
+      throw new Error(`Unknown leave ${String(finished)}`);
+    }
+    setLeaveChoice(choice);
   };
 
   const keepScore = () => {
@@ -324,25 +360,50 @@ export function PlayScreen({
       : won
         ? "All pictures are in place"
         : "Slide the pictures";
+  const playingAs = funPlayerByName(playerName);
 
   return (
     <div className="shell play-shell">
       <div className="play-header">
-        <button type="button" className="header-button" onClick={() => void leave(onNewPicture)}>
+        <button type="button" className="header-button" onClick={() => askLeave("picture")}>
           New picture
         </button>
         <h1 tabIndex={-1}>{kind === "jigsaw" ? "Jigsaw" : "Sliding"}</h1>
+        {won ? null : (
+          <div className="player-bar">
+            {namesOpen ? null : (
+              <button type="button" className="player-chip" onClick={() => setNamesOpen(true)}>
+                <span className="fun-avatar" aria-hidden="true">
+                  {playingAs?.picture ?? "★"}
+                </span>
+                <span className="player-chip-name">{playingAs?.name ?? "Pick a fun name"}</span>
+                <span className="chip-action">Change</span>
+              </button>
+            )}
+          </div>
+        )}
         <div className="header-actions">
           <SoundButton on={soundOn} onToggle={onToggleSound} />
-          <button type="button" className="header-button" onClick={onSaveProgress}>
-            Save progress
+          <button type="button" className="header-button" aria-label="Save progress" onClick={onSaveProgress}>
+            Save
           </button>
-          <button type="button" className="header-button" onClick={onSavePicture}>
-            Save picture
-          </button>
-          <button type="button" className="header-button" onClick={onPrint}>
-            Print
-          </button>
+          <div className="header-extra">
+            <button type="button" className="header-button" onClick={onSavePicture}>
+              Save picture
+            </button>
+            <button type="button" className="header-button" onClick={onPrint}>
+              Print
+            </button>
+          </div>
+          <details className="more-tools">
+            <summary>More</summary>
+            <button type="button" className="header-button" onClick={onSavePicture}>
+              Save picture
+            </button>
+            <button type="button" className="header-button" onClick={onPrint}>
+              Print
+            </button>
+          </details>
         </div>
       </div>
       {notice ? (
@@ -350,16 +411,22 @@ export function PlayScreen({
           {notice}
         </p>
       ) : null}
+      {won || !namesOpen ? null : (
+        <div className="player-bar player-bar-open">
+          <FunNamePicker variant="row" name={playerName} onName={onName} />
+        </div>
+      )}
       {won ? (
-        <section className="win-banner">
-          <h2>You did it!</h2>
+        <section className="win-banner" data-celebration={celebration}>
+          <Celebration mode={celebration} />
+          <h2>Hooray! You did it!</h2>
           <p className="star-line">
             <span aria-hidden="true">★</span> 1 star
           </p>
           <p>
             {points.toLocaleString()} points · {shownMoves} {shownMoves === 1 ? "move" : "moves"} · {formatClock(shownElapsed)}
           </p>
-          <FunNamePicker name={playerName} onName={onName} />
+          <FunNamePicker variant="row" name={playerName} onName={onName} />
           {scoreId ? (
             <p>Saved for {trimmedName}. Stars and points stay on this computer.</p>
           ) : (
@@ -371,16 +438,16 @@ export function PlayScreen({
                 Save star and points
               </button>
             )}
-            <button type="button" className="action light" onClick={() => void leave(onScoreboard)}>
+            <button type="button" className="action light" onClick={openScoreboard}>
               Scoreboard
             </button>
             <button type="button" className="action light" onClick={onPlayAgain}>
               Play again
             </button>
-            <button type="button" className="action light" onClick={() => void leave(onChangeCount)}>
+            <button type="button" className="action light" onClick={() => askLeave("count")}>
               Another number
             </button>
-            <button type="button" className="action light" onClick={() => void leave(onNewPicture)}>
+            <button type="button" className="action light" onClick={() => askLeave("picture")}>
               New picture
             </button>
           </div>
@@ -394,8 +461,7 @@ export function PlayScreen({
             <p className="hint">
               {formatClock(shownElapsed)} · {shownMoves} {shownMoves === 1 ? "move" : "moves"}
             </p>
-            <p className="hint">{describeLayout(layout)}</p>
-            {won ? null : <FunNamePicker name={playerName} onName={onName} />}
+            <p className="hint layout-note">{describeLayout(layout)}</p>
           </div>
         </aside>
         {kind === "jigsaw" && jigsaw ? (
@@ -446,6 +512,25 @@ export function PlayScreen({
             document.body,
           )
         : null}
+      {leaveChoice ? (
+        <LeaveDialog
+          onStay={() => setLeaveChoice(null)}
+          onLeave={() => {
+            const choice = leaveChoice;
+            setLeaveChoice(null);
+            if (choice === "picture") {
+              void leave(onNewPicture);
+              return;
+            }
+            if (choice === "count") {
+              void leave(onChangeCount);
+              return;
+            }
+            const unexpected: never = choice;
+            throw new Error(`Unknown leave ${String(unexpected)}`);
+          }}
+        />
+      ) : null}
     </div>
   );
 }

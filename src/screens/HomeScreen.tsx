@@ -54,6 +54,7 @@ export function HomeScreen({
   const [folderInput, setFolderInput] = useState<HTMLInputElement | null>(null);
   const [totals, setTotals] = useState<PlayerTotal[]>([]);
   const [confirmRemove, setConfirmRemove] = useState<string | null>(null);
+  const [confirmForget, setConfirmForget] = useState(false);
   const mine = totals.find((total) => total.name.toLocaleLowerCase() === playerName.trim().toLocaleLowerCase());
   const otherPuzzles = puzzles.filter((puzzle) => puzzle.id !== saved?.puzzleId);
 
@@ -110,8 +111,19 @@ export function HomeScreen({
             <button type="button" className="action primary" onClick={onContinue}>
               Continue
             </button>
-            <button type="button" className="text-button" onClick={onForget}>
-              Remove saved puzzle
+            <button
+              type="button"
+              className="text-button"
+              onClick={() => {
+                if (!confirmForget) {
+                  setConfirmForget(true);
+                  return;
+                }
+                setConfirmForget(false);
+                onForget();
+              }}
+            >
+              {confirmForget ? "Yes, remove saved puzzle" : "Remove saved puzzle"}
             </button>
           </div>
         </section>
@@ -259,7 +271,16 @@ function PictureThumb({ picture, onOpen }: { picture: SavedPicture; onOpen: () =
 function PlayerLine({ total }: { total: PlayerTotal }) {
   const stars = total.stars === 1 ? "1 star" : `${total.stars} stars`;
   const fun = funPlayerByName(total.name);
-  const label = fun ? `${fun.picture} ${fun.name}` : total.name;
+  const label = fun ? (
+    <>
+      <span className="score-avatar" aria-hidden="true">
+        {fun.picture}
+      </span>{" "}
+      {fun.name}
+    </>
+  ) : (
+    total.name
+  );
   return (
     <>
       {label} has {stars} and {total.points.toLocaleString()} points.
