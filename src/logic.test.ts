@@ -131,12 +131,34 @@ describe("scores", () => {
 });
 
 describe("fun names", () => {
+  const savedEarlier = [
+    ["Sunny Fox", "🦊"],
+    ["Brave Bear", "🐻"],
+    ["Cosmic Cat", "🐱"],
+    ["Tiny Turtle", "🐢"],
+    ["Happy Hedgehog", "🦔"],
+    ["Bouncy Bunny", "🐰"],
+    ["Puzzle Panda", "🐼"],
+    ["Daring Duck", "🦆"],
+  ] as const;
+
   it("offers pictured fun names and finds one by the name a kid picked", () => {
-    expect(FUN_PLAYERS.length).toBeGreaterThan(3);
-    expect(FUN_PLAYERS.every((player) => player.picture.length > 0 && player.name.includes(" "))).toBe(true);
+    expect(FUN_PLAYERS.length).toBeGreaterThan(savedEarlier.length);
+    expect(FUN_PLAYERS.every((player) => player.picture.length > 0 && player.name.includes(" ") && player.name.length <= 24)).toBe(
+      true,
+    );
     expect(new Set(FUN_PLAYERS.map((player) => player.id)).size).toBe(FUN_PLAYERS.length);
+    expect(new Set(FUN_PLAYERS.map((player) => player.picture)).size).toBe(FUN_PLAYERS.length);
     expect(funPlayerByName("sunny fox")?.picture).toBe(funPlayerByName("Sunny Fox")?.picture);
     expect(funPlayerByName("someone else")).toBeNull();
+    expect(funPlayerByName("Peppy Penguin")?.picture).toBe("🐧");
+    expect(funPlayerByName("Wobbly Whale")?.picture).toBe("🐳");
+  });
+
+  it("keeps the picture for every name already saved with a score", () => {
+    for (const [name, picture] of savedEarlier) {
+      expect(funPlayerByName(name)).toMatchObject({ name, picture });
+    }
   });
 });
 

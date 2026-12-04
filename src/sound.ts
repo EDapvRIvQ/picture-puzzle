@@ -1,53 +1,84 @@
 export type SoundKind = "snap" | "slide" | "win";
 
+export type CelebrationVisual = "confetti" | "still";
+
 let audioContext: AudioContext | null = null;
+
+const PEAK = 0.04;
 
 function context(): AudioContext {
   audioContext ??= new AudioContext();
   return audioContext;
 }
 
+export function prefersReducedMotion(): boolean {
+  if (typeof matchMedia !== "function") return false;
+  return matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+export function resetSoundForTests(): void {
+  const current = audioContext;
+  audioContext = null;
+  if (current && "close" in current) void current.close();
+}
+
+function blip(
+  ctx: AudioContext,
+  start: number,
+  frequency: number,
+  duration: number,
+  peak: number,
+  type: OscillatorType,
+): void {
+  const oscillator = ctx.createOscillator();
+  const gain = ctx.createGain();
+  oscillator.type = type;
+  oscillator.frequency.setValueAtTime(frequency, start);
+  oscillator.connect(gain);
+  gain.connect(ctx.destination);
+  gain.gain.setValueAtTime(0.0001, start);
+  gain.gain.exponentialRampToValueAtTime(peak, start + 0.012);
+  gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+  oscillator.start(start);
+  oscillator.stop(start + duration + 0.02);
+}
+
+/**
+ * Original tones synthesized in the browser. Nothing is loaded from a file.
+ * Peaks stay at or below 0.04 so a phone speaker stays quiet.
+ */
 export function playTone(kind: SoundKind, enabled: boolean): void {
   if (!enabled) return;
   const ctx = context();
-  if (ctx.state === "suspended") {
-    void ctx.resume();
-  }
+  if (ctx.state === "suspended") void ctx.resume();
   const now = ctx.currentTime;
-  const oscillator = ctx.createOscillator();
-  const gain = ctx.createGain();
-  oscillator.connect(gain);
-  gain.connect(ctx.destination);
-  gain.gain.setValueAtTime(0.0001, now);
+  const calm = prefersReducedMotion();
 
   if (kind === "snap") {
-    oscillator.frequency.setValueAtTime(520, now);
-    oscillator.frequency.exponentialRampToValueAtTime(760, now + 0.08);
-    gain.gain.exponentialRampToValueAtTime(0.08, now + 0.02);
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.16);
-    oscillator.start(now);
-    oscillator.stop(now + 0.18);
+    if (calm) {
+      blip(ctx, now, 640, 0.08, PEAK * 0.8, "triangle");
+      return;
+    }
+    blip(ctx, now, 494, 0.07, PEAK, "triangle");
+    blip(ctx, now + 0.05, 740, 0.08, PEAK * 0.75, "sine");
     return;
   }
   if (kind === "slide") {
-    oscillator.type = "triangle";
-    oscillator.frequency.setValueAtTime(280, now);
-    gain.gain.exponentialRampToValueAtTime(0.05, now + 0.01);
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.1);
-    oscillator.start(now);
-    oscillator.stop(now + 0.12);
+    blip(ctx, now, calm ? 320 : 294, calm ? 0.06 : 0.08, PEAK * 0.7, "triangle");
     return;
   }
   if (kind === "win") {
-    oscillator.frequency.setValueAtTime(523, now);
-    oscillator.frequency.setValueAtTime(659, now + 0.12);
-    oscillator.frequency.setValueAtTime(784, now + 0.24);
-    gain.gain.exponentialRampToValueAtTime(0.07, now + 0.03);
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.5);
-    oscillator.start(now);
-    oscillator.stop(now + 0.52);
+    const notes = calm ? [784] : [523.25, 659.25, 783.99, 1046.5];
+    notes.forEach((frequency, index) => {
+      blip(ctx, now + index * 0.08, frequency, calm ? 0.12 : 0.15, PEAK, "triangle");
+    });
     return;
   }
   const unexpected: never = kind;
   throw new Error(`Unknown sound ${String(unexpected)}`);
+}
+
+export function triggerCelebration(soundOn: boolean): CelebrationVisual {
+  playTone("win", soundOn);
+  return prefersReducedMotion() ? "still" : "confetti";
 }
