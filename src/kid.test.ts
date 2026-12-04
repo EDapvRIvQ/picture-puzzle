@@ -1,9 +1,8 @@
 import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
-import { CELEBRATION_MS, CONFETTI, winTunePlays } from "./celebration";
+import { describe, expect, it, vi } from "vitest";
 import { gentleHintNote } from "./hint";
 import { PRESETS, layoutForCount } from "./layouts";
-import { soundButtonLabel } from "./sound";
+import { prefersReducedMotion, soundButtonLabel, triggerCelebration } from "./sound";
 import { STARTER_GROUPS, STARTERS } from "./starters";
 import { THEME_PICTURES, isOriginalSvg } from "./themes";
 
@@ -68,14 +67,42 @@ describe("gentle hint and win celebration", () => {
     expect(gentleHintNote("sliding")).toBe("Try the glowing picture. You still slide it.");
   });
 
-  it("plays a short celebration only when sound is on", () => {
-    expect(winTunePlays(true)).toBe(true);
-    expect(winTunePlays(false)).toBe(false);
-    expect(CELEBRATION_MS).toBeGreaterThanOrEqual(1000);
-    expect(CELEBRATION_MS).toBeLessThanOrEqual(3000);
-    expect(CONFETTI.length).toBeGreaterThanOrEqual(8);
-    expect(CONFETTI.length).toBeLessThanOrEqual(20);
-    expect(new Set(CONFETTI.map((bit) => bit.id)).size).toBe(CONFETTI.length);
+  it("uses quiet confetti, and stars when motion is reduced", () => {
+    vi.stubGlobal("AudioContext", class {
+      currentTime = 0;
+      state = "running";
+      createOscillator() {
+        return { type: "triangle", frequency: { setValueAtTime() {} }, connect() {}, start() {}, stop() {}, onended: null };
+      }
+      createGain() {
+        return { gain: { setValueAtTime() {}, exponentialRampToValueAtTime() {}, cancelScheduledValues() {} }, connect() {} };
+      }
+      resume() {
+        return Promise.resolve();
+      }
+      close() {
+        return Promise.resolve();
+      }
+    });
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: false,
+      media: query,
+      addEventListener() {},
+      removeEventListener() {},
+    }));
+    expect(prefersReducedMotion()).toBe(false);
+    expect(triggerCelebration(true)).toBe("confetti");
+    expect(triggerCelebration(false)).toBe("confetti");
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: query.includes("reduce"),
+      media: query,
+      addEventListener() {},
+      removeEventListener() {},
+    }));
+    expect(prefersReducedMotion()).toBe(true);
+    expect(triggerCelebration(true)).toBe("still");
+    expect(triggerCelebration(false)).toBe("still");
+    vi.unstubAllGlobals();
   });
 
   it("names the mute button in plain words", () => {

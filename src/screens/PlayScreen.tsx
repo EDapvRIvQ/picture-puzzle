@@ -5,8 +5,7 @@ import { PlayerBar } from "../components/PlayerBar";
 import { SavePuzzleForm } from "../components/SavePuzzleForm";
 import { SlidingBoard } from "../components/SlidingBoard";
 import { SoundButton } from "../components/SoundButton";
-import { WinParty } from "../components/WinParty";
-import { CELEBRATION_MS, winTunePlays } from "../celebration";
+import { Celebration } from "../components/Celebration";
 import { gentleHintNote } from "../hint";
 import { buildJigsaw } from "../jigsaw";
 import { defaultPuzzleName } from "../library";
@@ -17,7 +16,7 @@ import { personalBest, type RecordHit } from "../records";
 import { createScoreId, formatClock, scorePuzzle, type ScoreEntry } from "../score";
 import { downloadCanvas, renderSheet } from "../sheet";
 import { mixTiles } from "../sliding";
-import { playTone } from "../sound";
+import { playTone, triggerCelebration, type CelebrationVisual } from "../sound";
 import { awardSticker, loadStickers, saveStickers } from "../stickers";
 import type { JigsawProgress, SavedGame } from "../storage";
 import { addScore, linkScoreToPuzzle, rememberGame, saveGame, savedScores, updateScorePlayer } from "../storage";
@@ -98,7 +97,7 @@ export function PlayScreen({
   const [hintToken, setHintToken] = useState(0);
   const [hintNote, setHintNote] = useState<string | null>(null);
   const [sticker, setSticker] = useState<string | null>(null);
-  const [party, setParty] = useState(false);
+  const [celebration, setCelebration] = useState<CelebrationVisual | "off">("off");
   const [showTime, setShowTime] = useState(readShowTime);
   const [sessionSeed, setSessionSeed] = useState(seed);
   if (sessionSeed !== seed) {
@@ -114,7 +113,7 @@ export function PlayScreen({
     setHintToken(0);
     setHintNote(null);
     setSticker(null);
-    setParty(false);
+    setCelebration("off");
   }
   const celebrated = useRef(resumeMatches && resume.won);
   const winRef = useRef<HTMLElement | null>(null);
@@ -220,12 +219,6 @@ export function PlayScreen({
     if (!won) return;
     winRef.current?.scrollIntoView({ block: "start" });
   }, [won]);
-
-  useEffect(() => {
-    if (!party) return;
-    const timeout = window.setTimeout(() => setParty(false), CELEBRATION_MS);
-    return () => window.clearTimeout(timeout);
-  }, [party]);
 
   useEffect(() => {
     if (won) return;
@@ -402,8 +395,7 @@ export function PlayScreen({
     resultRef.current = { moves: movesRef.current, elapsedMs: elapsedAtWin };
     setElapsedMs(elapsedAtWin);
     setWon(true);
-    setParty(true);
-    playTone("win", winTunePlays(soundOn));
+    setCelebration(triggerCelebration(soundOn));
     rememberScoreRef.current(player);
   };
 
@@ -461,8 +453,8 @@ export function PlayScreen({
         </p>
       ) : null}
       {won ? (
-        <section ref={winRef} className={party ? "win-banner is-party" : "win-banner"}>
-          {party ? <WinParty /> : null}
+        <section ref={winRef} className={celebration === "confetti" ? "win-banner is-party" : "win-banner"}>
+          <Celebration mode={celebration} />
           <h2>You did it!</h2>
           {sticker ? (
             <p className="sticker-pop">
