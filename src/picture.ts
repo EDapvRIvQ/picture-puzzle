@@ -40,3 +40,19 @@ export async function pictureFromDataUrl(dataUrl: string, name: string): Promise
 export function pictureDataUrl(picture: Picture): string {
   return picture.canvas.toDataURL("image/jpeg", 0.85);
 }
+
+export function pictureBlob(picture: Picture): Promise<Blob> {
+  return new Promise((resolve, reject) => {
+    picture.canvas.toBlob(
+      (blob) => {
+        if (!blob) {
+          reject(new Error("Could not save the picture"));
+          return;
+        }
+        resolve(blob);
+      },
+      "image/jpeg",
+      0.85,
+    );
+  });
+}

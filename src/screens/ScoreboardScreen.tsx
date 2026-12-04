@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { formatClock, totalsByName, type PlayerTotal, type ScoreEntry } from "../score";
+import { funPlayerByName } from "../funNames";
+import { bestRecords, formatClock, totalsByName, type BestRecord, type PlayerTotal, type ScoreEntry } from "../score";
 import { clearScores, listScores } from "../storage";
 
 type ScoreboardScreenProps = {
@@ -38,7 +39,7 @@ export function ScoreboardScreen({ onBack }: ScoreboardScreenProps) {
           Back
         </button>
         <h1 tabIndex={-1}>Scoreboard</h1>
-        <p className="lede">Stars and points stay on this computer, under the name you type.</p>
+        <p className="lede">Stars, points, best times, and fewest moves stay on this computer.</p>
       </header>
       {error ? (
         <p className="error-banner" role="alert">
@@ -46,19 +47,21 @@ export function ScoreboardScreen({ onBack }: ScoreboardScreenProps) {
         </p>
       ) : null}
       {totals.length === 0 ? (
-        <p className="status-line">Finish a puzzle and type a name to earn a star and points.</p>
+        <p className="status-line">Finish a puzzle and pick a fun name to earn a star and points.</p>
       ) : (
         <ol className="score-list">
           {totals.map((total, index) => (
             <li key={total.name.toLocaleLowerCase()} className="score-row">
               <span>
-                {index + 1}. {total.name}
+                {index + 1}. {playerLabel(total.name)}
               </span>
               <PlayerScore total={total} />
             </li>
           ))}
         </ol>
       )}
+      {rows.length > 0 ? <RecordList title="Best times" records={bestRecords(rows)} mode="time" /> : null}
+      {rows.length > 0 ? <RecordList title="Fewest moves" records={bestRecords(rows)} mode="moves" /> : null}
       {rows.length > 0 ? (
         <section className="recent-scores">
           <h2>Recent puzzles</h2>
@@ -66,10 +69,11 @@ export function ScoreboardScreen({ onBack }: ScoreboardScreenProps) {
             {rows.slice(0, 8).map((row) => (
               <li key={row.id} className="score-row">
                 <span>
-                  {row.name} · {row.kind === "jigsaw" ? "Jigsaw" : "Sliding"} · {row.pieceCount} pieces
+                  {playerLabel(row.name)} · {row.kind === "jigsaw" ? "Jigsaw" : "Sliding"} · {row.pieceCount} pieces
                 </span>
                 <span>
-                  ★ {row.score.toLocaleString()} points · {formatClock(row.elapsedMs)}
+                  ★ {row.score.toLocaleString()} points · {formatClock(row.elapsedMs)} · {row.moves}{" "}
+                  {row.moves === 1 ? "move" : "moves"}
                 </span>
               </li>
             ))}
@@ -82,6 +86,38 @@ export function ScoreboardScreen({ onBack }: ScoreboardScreenProps) {
         </button>
       ) : null}
     </div>
+  );
+}
+
+function playerLabel(name: string): string {
+  const fun = funPlayerByName(name);
+  return fun ? `${fun.picture} ${fun.name}` : name;
+}
+
+function puzzleLabel(record: BestRecord): string {
+  return `${record.kind === "jigsaw" ? "Jigsaw" : "Sliding"} · ${record.pieceCount} pieces`;
+}
+
+function RecordList({ title, records, mode }: { title: string; records: BestRecord[]; mode: "time" | "moves" }) {
+  const ordered = [...records].sort((a, b) =>
+    mode === "time" ? a.bestElapsedMs - b.bestElapsedMs : a.bestMoves - b.bestMoves,
+  );
+  return (
+    <section className="recent-scores">
+      <h2>{title}</h2>
+      <ul className="score-list">
+        {ordered.map((record) => (
+          <li key={`${mode}-${record.id}`} className="score-row">
+            <span>{puzzleLabel(record)}</span>
+            <span>
+              {mode === "time"
+                ? `${formatClock(record.bestElapsedMs)} · ${playerLabel(record.bestElapsedName)}`
+                : `${record.bestMoves} ${record.bestMoves === 1 ? "move" : "moves"} · ${playerLabel(record.bestMovesName)}`}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

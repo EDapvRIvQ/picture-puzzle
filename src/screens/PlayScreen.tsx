@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { FunNamePicker } from "../components/FunNamePicker";
 import { JigsawBoard } from "../components/JigsawBoard";
 import { SlidingBoard } from "../components/SlidingBoard";
 import { SoundButton } from "../components/SoundButton";
@@ -10,13 +11,15 @@ import { createScoreId, formatClock, scorePuzzle } from "../score";
 import { downloadCanvas, renderSheet } from "../sheet";
 import { mixTiles } from "../sliding";
 import { playTone } from "../sound";
-import type { JigsawProgress, SavedGame } from "../storage";
-import { addScore, rememberGame, saveGame, updateScoreName } from "../storage";
+import type { JigsawProgress, LibraryPuzzle, SavedGame } from "../storage";
+import { KID_STORAGE_MESSAGE, addScore, rememberGame, saveGame, saveLibraryPuzzle, updateScoreName } from "../storage";
 import type { PuzzleKind } from "../types";
 import { assertNever } from "../types";
 
 type PlayScreenProps = {
   picture: Picture;
+  pictureId: string | null;
+  puzzleId: string;
   kind: PuzzleKind;
   layout: Layout;
   seed: number;
@@ -31,8 +34,36 @@ type PlayScreenProps = {
   onScoreboard: () => void;
 };
 
+function libraryPuzzleFromGame(game: SavedGame): LibraryPuzzle | null {
+  if (!game.pictureId || !game.puzzleId) return null;
+  return {
+    id: game.puzzleId,
+    pictureId: game.pictureId,
+    name: game.name,
+    kind: game.kind,
+    cols: game.cols,
+    rows: game.rows,
+    seed: game.seed,
+    won: game.won,
+    moves: game.moves ?? 0,
+    elapsedMs: game.elapsedMs ?? 0,
+    savedAt: game.savedAt ?? Date.now(),
+    ...(game.playerName ? { playerName: game.playerName } : {}),
+    ...(game.jigsaw ? { jigsaw: game.jigsaw } : {}),
+    ...(game.sliding ? { sliding: game.sliding } : {}),
+  };
+}
+
+async function storeProgress(game: SavedGame): Promise<void> {
+  await saveGame(game);
+  const puzzle = libraryPuzzleFromGame(game);
+  if (puzzle) await saveLibraryPuzzle(puzzle);
+}
+
 export function PlayScreen({
   picture,
+  pictureId,
+  puzzleId,
   kind,
   layout,
   seed,
@@ -128,6 +159,8 @@ export function PlayScreen({
     elapsedMs,
     ...(trimmedName ? { playerName: trimmedName } : {}),
     ...(scoreId ? { scoreId } : {}),
+    ...(pictureId ? { pictureId } : {}),
+    puzzleId,
     ...(kind === "jigsaw" ? { jigsaw: jigsawProgress } : { sliding: { tiles: slidingTiles } }),
   };
 
@@ -135,12 +168,12 @@ export function PlayScreen({
     const timeout = window.setTimeout(() => {
       const game = latestGame.current;
       if (!game) return;
-      void saveGame(game).catch(() => {
-        setNotice("This puzzle could not be saved on the computer.");
+      void storeProgress(game).catch(() => {
+        setNotice(KID_STORAGE_MESSAGE);
       });
     }, 200);
     return () => window.clearTimeout(timeout);
-  }, [dataUrl, elapsedMs, jigsawProgress, kind, layout.cols, layout.rows, moves, picture.name, scoreId, seed, slidingTiles, trimmedName, won]);
+  }, [dataUrl, elapsedMs, jigsawProgress, kind, layout.cols, layout.rows, moves, picture.name, pictureId, puzzleId, scoreId, seed, slidingTiles, trimmedName, won]);
 
   useEffect(() => {
     const flush = () => {
@@ -151,7 +184,7 @@ export function PlayScreen({
       } catch {
         // A very large picture still uses the database copy.
       }
-      void saveGame(game).catch(() => undefined);
+      void storeProgress(game).catch(() => undefined);
     };
     window.addEventListener("pagehide", flush);
     return () => {
@@ -188,15 +221,15 @@ export function PlayScreen({
       elapsedMs: elapsedAtWin,
       savedAt: Date.now(),
     };
-    try {
-      addScore(entry);
-    } catch {
-      recording.current = false;
-      setNotice("The star and points could not be saved on this computer.");
-      return;
-    }
-    scoredName.current = trimmed;
-    setScoreId(id);
+    void addScore(entry)
+      .then(() => {
+        scoredName.current = trimmed;
+        setScoreId(id);
+      })
+      .catch(() => {
+        recording.current = false;
+        setNotice(KID_STORAGE_MESSAGE);
+      });
   };
   const rememberScoreRef = useRef(rememberScore);
   rememberScoreRef.current = rememberScore;
@@ -213,7 +246,7 @@ export function PlayScreen({
       updateScoreName(scoreId, trimmedName);
       scoredName.current = trimmedName;
     } catch {
-      setNotice("The name could not be saved on this computer.");
+      setNotice(KID_STORAGE_MESSAGE);
     }
   }, [scoreId, trimmedName]);
 
@@ -231,9 +264,9 @@ export function PlayScreen({
     const game = latestGame.current;
     if (game) {
       try {
-        await saveGame(game);
+        await storeProgress(game);
       } catch {
-        setNotice("This puzzle could not be saved on the computer.");
+        setNotice(KID_STORAGE_MESSAGE);
       }
     }
     go();
@@ -243,9 +276,9 @@ export function PlayScreen({
     const game = latestGame.current;
     if (!game) return;
     setNotice("Saving your progress…");
-    void saveGame(game)
+    void storeProgress(game)
       .then(() => setNotice("Progress saved. You can continue this puzzle later."))
-      .catch(() => setNotice("This puzzle could not be saved on the computer."));
+      .catch(() => setNotice(KID_STORAGE_MESSAGE));
   };
 
   const onSavePicture = () => {
@@ -278,7 +311,7 @@ export function PlayScreen({
 
   const keepScore = () => {
     if (!trimmedName) {
-      setNotice("Type your name to keep this star and these points.");
+      setNotice("Pick a fun name to keep this star and these points.");
       return;
     }
     setSaveRequest((value) => value + 1);
@@ -326,11 +359,11 @@ export function PlayScreen({
           <p>
             {points.toLocaleString()} points · {shownMoves} {shownMoves === 1 ? "move" : "moves"} · {formatClock(shownElapsed)}
           </p>
-          <NameField name={playerName} onName={onName} />
+          <FunNamePicker name={playerName} onName={onName} />
           {scoreId ? (
             <p>Saved for {trimmedName}. Stars and points stay on this computer.</p>
           ) : (
-            <p>Type your name to keep this star and these points.</p>
+            <p>Pick a fun name to keep this star and these points.</p>
           )}
           <div className="win-actions">
             {scoreId ? null : (
@@ -362,7 +395,7 @@ export function PlayScreen({
               {formatClock(shownElapsed)} · {shownMoves} {shownMoves === 1 ? "move" : "moves"}
             </p>
             <p className="hint">{describeLayout(layout)}</p>
-            {won ? null : <NameField name={playerName} onName={onName} />}
+            {won ? null : <FunNamePicker name={playerName} onName={onName} />}
           </div>
         </aside>
         {kind === "jigsaw" && jigsaw ? (
@@ -417,17 +450,3 @@ export function PlayScreen({
   );
 }
 
-function NameField({ name, onName }: { name: string; onName: (name: string) => void }) {
-  return (
-    <label className="name-field">
-      Your name
-      <input
-        value={name}
-        maxLength={24}
-        autoComplete="nickname"
-        aria-label="Your name"
-        onChange={(event) => onName(event.target.value)}
-      />
-    </label>
-  );
-}

@@ -3,14 +3,33 @@ import type { Layout } from "./layouts";
 import { layoutForCount } from "./layouts";
 import { newSeed } from "./random";
 import { photosFromFileList, pickCameraFolder, scanNote, type PhotoFile } from "./photos";
-import { pictureFromBlob, pictureFromDataUrl, type Picture } from "./picture";
+import { pictureBlob, pictureDataUrl, pictureFromBlob, pictureFromDataUrl, type Picture } from "./picture";
+import { createScoreId } from "./score";
 import { drawSamplePicture } from "./sample";
 import { GalleryScreen } from "./screens/GalleryScreen";
 import { HomeScreen } from "./screens/HomeScreen";
 import { PlayScreen } from "./screens/PlayScreen";
 import { ScoreboardScreen } from "./screens/ScoreboardScreen";
 import { SetupScreen } from "./screens/SetupScreen";
-import { clearGame, keepDataOnThisComputer, loadGame, loadPlayerName, savePlayerName, type SavedGame } from "./storage";
+import {
+  BACKUP_OPEN_MESSAGE,
+  KID_STORAGE_MESSAGE,
+  clearGame,
+  deleteLibraryPuzzle,
+  deletePicture,
+  exportBackup,
+  importBackup,
+  keepDataOnThisComputer,
+  listLibraryPuzzles,
+  listPictures,
+  loadGame,
+  loadPlayerName,
+  savePicture,
+  savePlayerName,
+  type LibraryPuzzle,
+  type SavedGame,
+  type SavedPicture,
+} from "./storage";
 import type { PuzzleKind } from "./types";
 import { assertNever } from "./types";
 
@@ -20,10 +39,12 @@ type Screen =
   | { name: "home" }
   | { name: "scores" }
   | { name: "gallery"; photos: PhotoFile[]; note: string | null }
-  | { name: "setup"; picture: Picture }
+  | { name: "setup"; picture: Picture; pictureId: string | null }
   | {
       name: "play";
       picture: Picture;
+      pictureId: string | null;
+      puzzleId: string;
       kind: PuzzleKind;
       layout: Layout;
       seed: number;
@@ -38,12 +59,43 @@ function readSound(): boolean {
   }
 }
 
+function resumeFromPuzzle(puzzle: LibraryPuzzle, dataUrl: string): SavedGame {
+  return {
+    version: 1,
+    name: puzzle.name,
+    dataUrl,
+    kind: puzzle.kind,
+    cols: puzzle.cols,
+    rows: puzzle.rows,
+    seed: puzzle.seed,
+    won: puzzle.won,
+    moves: puzzle.moves,
+    elapsedMs: puzzle.elapsedMs,
+    pictureId: puzzle.pictureId,
+    puzzleId: puzzle.id,
+    savedAt: puzzle.savedAt,
+    ...(puzzle.playerName ? { playerName: puzzle.playerName } : {}),
+    ...(puzzle.jigsaw ? { jigsaw: puzzle.jigsaw } : {}),
+    ...(puzzle.sliding ? { sliding: puzzle.sliding } : {}),
+  };
+}
+
+function friendlyBackupError(error: unknown): string {
+  if (error instanceof Error && (error.message === BACKUP_OPEN_MESSAGE || error.message === KID_STORAGE_MESSAGE)) {
+    return error.message;
+  }
+  return BACKUP_OPEN_MESSAGE;
+}
+
 export function App() {
   const [screen, setScreen] = useState<Screen>({ name: "home" });
   const [soundOn, setSoundOn] = useState(readSound);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [saved, setSaved] = useState<SavedGame | null>(null);
+  const [pictures, setPictures] = useState<SavedPicture[]>([]);
+  const [puzzles, setPuzzles] = useState<LibraryPuzzle[]>([]);
   const [playerName, setPlayerName] = useState(loadPlayerName);
 
   useEffect(() => {
@@ -68,25 +120,57 @@ export function App() {
       .catch(() => setSaved(null));
   }, []);
 
+  const refreshLibrary = useCallback(() => {
+    void Promise.allSettled([listPictures(), listLibraryPuzzles()]).then(([pictureResult, puzzleResult]) => {
+      setPictures(pictureResult.status === "fulfilled" ? pictureResult.value : []);
+      setPuzzles(puzzleResult.status === "fulfilled" ? puzzleResult.value : []);
+      if (pictureResult.status === "rejected" || puzzleResult.status === "rejected") {
+        setError(KID_STORAGE_MESSAGE);
+        return;
+      }
+      setError((current) => (current === KID_STORAGE_MESSAGE ? null : current));
+    });
+  }, []);
+
   useEffect(() => {
     refreshSaved();
-  }, [refreshSaved, screen.name]);
+    refreshLibrary();
+  }, [refreshLibrary, refreshSaved, screen.name]);
+
+  const rememberPicture = useCallback(async (picture: Picture, existingId: string | null = null) => {
+    if (existingId) return existingId;
+    try {
+      if (picture.name === "Sample picture") {
+        const existing = (await listPictures()).find((item) => item.name === "Sample picture");
+        if (existing) return existing.id;
+      }
+      const stored = await savePicture({ name: picture.name, blob: await pictureBlob(picture) });
+      return stored.id;
+    } catch {
+      setError(KID_STORAGE_MESSAGE);
+      return null;
+    }
+  }, []);
 
   const openPicture = useCallback(async (file: File) => {
     setError(null);
+    setNotice(null);
     setBusy("Opening your picture…");
     try {
       const picture = await pictureFromBlob(file, file.name);
-      setScreen({ name: "setup", picture });
+      setBusy("Saving your picture…");
+      const pictureId = await rememberPicture(picture);
+      setScreen({ name: "setup", picture, pictureId });
     } catch {
       setError("That photo could not be opened. Try a JPEG, PNG, or WebP picture.");
     } finally {
       setBusy(null);
     }
-  }, []);
+  }, [rememberPicture]);
 
   const onCamera = useCallback(async () => {
     setError(null);
+    setNotice(null);
     setBusy("Looking at the camera card…");
     try {
       const scan = await pickCameraFolder();
@@ -102,40 +186,156 @@ export function App() {
   const onFolderFiles = useCallback((files: File[]) => {
     const scan = photosFromFileList(files);
     setError(null);
+    setNotice(null);
     setScreen({ name: "gallery", photos: scan.photos, note: scanNote(scan) });
   }, []);
 
   const onSample = useCallback(() => {
     setError(null);
-    setScreen({ name: "setup", picture: drawSamplePicture() });
-  }, []);
+    setNotice(null);
+    const picture = drawSamplePicture();
+    setBusy("Saving your picture…");
+    void rememberPicture(picture).then((pictureId) => {
+      setBusy(null);
+      setScreen({ name: "setup", picture, pictureId });
+    });
+  }, [rememberPicture]);
 
   const onContinue = useCallback(async () => {
     if (!saved) return;
     setError(null);
+    setNotice(null);
     setBusy("Opening your saved puzzle…");
     try {
       const picture = await pictureFromDataUrl(saved.dataUrl, saved.name);
+      const pictureId = await rememberPicture(picture, saved.pictureId ?? null);
+      const puzzleId = saved.puzzleId ?? createScoreId();
       setScreen({
         name: "play",
         picture,
+        pictureId,
+        puzzleId,
         kind: saved.kind,
         layout: layoutForCount(saved.cols * saved.rows),
         seed: saved.seed,
-        resume: saved,
+        resume: {
+          ...saved,
+          puzzleId,
+          ...(pictureId ? { pictureId } : {}),
+        },
       });
     } catch {
       setError("The saved puzzle could not be opened.");
     } finally {
       setBusy(null);
     }
-  }, [saved]);
+  }, [rememberPicture, saved]);
+
+  const onOpenLibraryPicture = useCallback(async (stored: SavedPicture) => {
+    setError(null);
+    setNotice(null);
+    setBusy("Opening your picture…");
+    try {
+      const picture = await pictureFromBlob(stored.blob, stored.name);
+      setScreen({ name: "setup", picture, pictureId: stored.id });
+    } catch {
+      setError("That photo could not be opened. Try a JPEG, PNG, or WebP picture.");
+    } finally {
+      setBusy(null);
+    }
+  }, []);
+
+  const onOpenLibraryPuzzle = useCallback(
+    async (puzzle: LibraryPuzzle) => {
+      const stored = pictures.find((picture) => picture.id === puzzle.pictureId);
+      if (!stored) {
+        setError("That puzzle's picture could not be opened.");
+        return;
+      }
+      setError(null);
+      setNotice(null);
+      setBusy("Opening your saved puzzle…");
+      try {
+        const picture = await pictureFromBlob(stored.blob, stored.name);
+        if (puzzle.won) {
+          setScreen({ name: "setup", picture, pictureId: stored.id });
+          return;
+        }
+        setScreen({
+          name: "play",
+          picture,
+          pictureId: stored.id,
+          puzzleId: puzzle.id,
+          kind: puzzle.kind,
+          layout: layoutForCount(puzzle.cols * puzzle.rows),
+          seed: puzzle.seed,
+          resume: resumeFromPuzzle(puzzle, pictureDataUrl(picture)),
+        });
+      } catch {
+        setError("The saved puzzle could not be opened.");
+      } finally {
+        setBusy(null);
+      }
+    },
+    [pictures],
+  );
+
+  const onDeletePicture = useCallback(
+    (id: string) => {
+      setNotice(null);
+      void deletePicture(id)
+        .then(() => {
+          refreshLibrary();
+          refreshSaved();
+        })
+        .catch(() => setError(KID_STORAGE_MESSAGE));
+    },
+    [refreshLibrary, refreshSaved],
+  );
+
+  const onExport = useCallback(() => {
+    setError(null);
+    void exportBackup()
+      .then((json) => {
+        const url = URL.createObjectURL(new Blob([json], { type: "application/json" }));
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = "picture-puzzle-backup.json";
+        link.click();
+        URL.revokeObjectURL(url);
+        setNotice("A backup file was saved. A grown-up can keep that file.");
+      })
+      .catch(() => setError(KID_STORAGE_MESSAGE));
+  }, []);
+
+  const onImport = useCallback(
+    (file: File) => {
+      setError(null);
+      setNotice(null);
+      void file
+        .text()
+        .then((json) => importBackup(json))
+        .then(() => {
+          refreshLibrary();
+          refreshSaved();
+          setPlayerName(loadPlayerName());
+          setNotice("The backup is back on this computer.");
+        })
+        .catch((importError: unknown) => setError(friendlyBackupError(importError)));
+    },
+    [refreshLibrary, refreshSaved],
+  );
 
   const onForget = useCallback(() => {
+    const puzzleId = saved?.puzzleId;
     void clearGame()
-      .then(() => setSaved(null))
+      .then(async () => {
+        if (puzzleId) await deleteLibraryPuzzle(puzzleId);
+        setSaved(null);
+        refreshLibrary();
+      })
       .catch(() => setError("The saved puzzle could not be removed."));
-  }, []);
+  }, [refreshLibrary, saved]);
 
   const focusHeading = screen.name;
 
@@ -147,17 +347,25 @@ export function App() {
     return (
       <HomeScreen
         saved={saved}
+        pictures={pictures}
+        puzzles={puzzles}
         playerName={playerName}
         onPlayerName={setPlayerName}
         busy={busy}
         error={error}
+        notice={notice}
         onCamera={() => void onCamera()}
         onFolderFiles={onFolderFiles}
         onPhoto={(file) => void openPicture(file)}
         onSample={onSample}
         onContinue={() => void onContinue()}
         onForget={onForget}
+        onOpenPicture={(picture) => void onOpenLibraryPicture(picture)}
+        onOpenPuzzle={(puzzle) => void onOpenLibraryPuzzle(puzzle)}
+        onDeletePicture={onDeletePicture}
         onScoreboard={() => setScreen({ name: "scores" })}
+        onExport={onExport}
+        onImport={onImport}
       />
     );
   }
@@ -188,6 +396,8 @@ export function App() {
           setScreen({
             name: "play",
             picture: screen.picture,
+            pictureId: screen.pictureId,
+            puzzleId: createScoreId(),
             kind,
             layout,
             seed: newSeed(),
@@ -202,6 +412,8 @@ export function App() {
     return (
       <PlayScreen
         picture={screen.picture}
+        pictureId={screen.pictureId}
+        puzzleId={screen.puzzleId}
         kind={screen.kind}
         layout={screen.layout}
         seed={screen.seed}
@@ -211,12 +423,14 @@ export function App() {
         soundOn={soundOn}
         onToggleSound={() => setSoundOn((value) => !value)}
         onNewPicture={() => setScreen({ name: "home" })}
-        onChangeCount={() => setScreen({ name: "setup", picture: screen.picture })}
+        onChangeCount={() => setScreen({ name: "setup", picture: screen.picture, pictureId: screen.pictureId })}
         onScoreboard={() => setScreen({ name: "scores" })}
         onPlayAgain={() =>
           setScreen({
             name: "play",
             picture: screen.picture,
+            pictureId: screen.pictureId,
+            puzzleId: createScoreId(),
             kind: screen.kind,
             layout: screen.layout,
             seed: newSeed(),

@@ -1,41 +1,61 @@
 import { useEffect, useState } from "react";
+import { FunNamePicker } from "../components/FunNamePicker";
+import { funPlayerByName } from "../funNames";
 import { canPickDirectory } from "../photos";
-import { totalsByName, type PlayerTotal } from "../score";
-import { listScores, type SavedGame } from "../storage";
+import { formatClock, totalsByName, type PlayerTotal } from "../score";
+import { listScores, type LibraryPuzzle, type SavedGame, type SavedPicture } from "../storage";
 
 type HomeScreenProps = {
   saved: SavedGame | null;
+  pictures: SavedPicture[];
+  puzzles: LibraryPuzzle[];
   playerName: string;
   onPlayerName: (name: string) => void;
   busy: string | null;
   error: string | null;
+  notice: string | null;
   onCamera: () => void;
   onFolderFiles: (files: File[]) => void;
   onPhoto: (file: File) => void;
   onSample: () => void;
   onContinue: () => void;
   onForget: () => void;
+  onOpenPicture: (picture: SavedPicture) => void;
+  onOpenPuzzle: (puzzle: LibraryPuzzle) => void;
+  onDeletePicture: (id: string) => void;
   onScoreboard: () => void;
+  onExport: () => void;
+  onImport: (file: File) => void;
 };
 
 export function HomeScreen({
   saved,
+  pictures,
+  puzzles,
   playerName,
   onPlayerName,
   busy,
   error,
+  notice,
   onCamera,
   onFolderFiles,
   onPhoto,
   onSample,
   onContinue,
   onForget,
+  onOpenPicture,
+  onOpenPuzzle,
+  onDeletePicture,
   onScoreboard,
+  onExport,
+  onImport,
 }: HomeScreenProps) {
   const folderSupported = canPickDirectory();
   const [folderInput, setFolderInput] = useState<HTMLInputElement | null>(null);
   const [totals, setTotals] = useState<PlayerTotal[]>([]);
+  const [confirmRemove, setConfirmRemove] = useState<string | null>(null);
   const mine = totals.find((total) => total.name.toLocaleLowerCase() === playerName.trim().toLocaleLowerCase());
+  const otherPuzzles = puzzles.filter((puzzle) => puzzle.id !== saved?.puzzleId);
 
   useEffect(() => {
     void listScores()
@@ -57,16 +77,7 @@ export function HomeScreen({
         <p className="lede">Pick a photo from a camera card and turn it into a puzzle.</p>
       </header>
       <section className="continue-card home-name">
-        <label className="name-field">
-          Your name
-          <input
-            value={playerName}
-            maxLength={24}
-            autoComplete="nickname"
-            aria-label="Your name"
-            onChange={(event) => onPlayerName(event.target.value.slice(0, 24))}
-          />
-        </label>
+        <FunNamePicker name={playerName} onName={onPlayerName} />
         <p>{mine ? <PlayerLine total={mine} /> : "Finish a puzzle to earn a star and points."}</p>
         <button type="button" className="action" onClick={onScoreboard}>
           Scoreboard
@@ -75,6 +86,11 @@ export function HomeScreen({
       {error ? (
         <p className="error-banner" role="alert">
           {error}
+        </p>
+      ) : null}
+      {notice ? (
+        <p className="status-line" role="status">
+          {notice}
         </p>
       ) : null}
       {busy ? (
@@ -131,9 +147,57 @@ export function HomeScreen({
           Try a sample picture
         </button>
       </div>
+      <p className="hint">Pictures you open, puzzles, and scores stay on this computer.</p>
       {folderSupported ? null : (
         <p className="hint">This browser opens a camera card as a folder. Choose the card, or the DCIM folder inside it.</p>
       )}
+      {pictures.length > 0 ? (
+        <section className="library-block">
+          <h2>Your pictures</h2>
+          <div className="photo-grid">
+            {pictures.map((picture) => (
+              <figure key={picture.id} className="library-photo">
+                <PictureThumb picture={picture} onOpen={() => onOpenPicture(picture)} />
+                <figcaption>{picture.name}</figcaption>
+                <button
+                  type="button"
+                  className="text-button"
+                  onClick={() => {
+                    if (confirmRemove !== picture.id) {
+                      setConfirmRemove(picture.id);
+                      return;
+                    }
+                    setConfirmRemove(null);
+                    onDeletePicture(picture.id);
+                  }}
+                >
+                  {confirmRemove === picture.id ? "Yes, remove" : "Remove"}
+                </button>
+              </figure>
+            ))}
+          </div>
+        </section>
+      ) : null}
+      {otherPuzzles.length > 0 ? (
+        <section className="library-block">
+          <h2>Your puzzles</h2>
+          <ul className="score-list">
+            {otherPuzzles.map((puzzle) => (
+              <li key={puzzle.id} className="score-row">
+                <span>
+                  {puzzle.name} · {puzzle.kind === "jigsaw" ? "Jigsaw" : "Sliding"} · {puzzle.cols * puzzle.rows} pieces
+                  <br />
+                  {puzzle.won ? "Finished" : "In progress"} · {formatClock(puzzle.elapsedMs)} · {puzzle.moves}{" "}
+                  {puzzle.moves === 1 ? "move" : "moves"}
+                </span>
+                <button type="button" className="action" onClick={() => onOpenPuzzle(puzzle)}>
+                  {puzzle.won ? "Play again" : "Continue"}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
       <input
         ref={setFolderInput}
         className="file-input"
@@ -150,21 +214,55 @@ export function HomeScreen({
       <details className="grownups">
         <summary>For grown-ups</summary>
         <p>
-          Photos stay on this computer and are not uploaded. The camera card is only read, never changed. Save progress
-          keeps the puzzle, the name, the clock, and the moves so it can be continued. Stars and points for each name
-          stay in this browser after the page is closed. Save picture downloads a picture of the pieces, and Print
-          sends that picture to a printer.
+          Photos, puzzles, best times, and scores stay on this computer and are not uploaded. The camera card is only
+          read, never changed. A backup file can be saved and opened later on this computer.
         </p>
+        <div className="backup-actions">
+          <button type="button" className="action" onClick={onExport}>
+            Save a backup
+          </button>
+          <label className="action">
+            Open a backup
+            <input
+              className="file-input"
+              type="file"
+              accept="application/json,.json"
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                event.target.value = "";
+                if (file) onImport(file);
+              }}
+            />
+          </label>
+        </div>
       </details>
     </div>
   );
 }
 
+function PictureThumb({ picture, onOpen }: { picture: SavedPicture; onOpen: () => void }) {
+  const [url, setUrl] = useState<string | null>(null);
+
+  useEffect(() => {
+    const next = URL.createObjectURL(picture.blob);
+    setUrl(next);
+    return () => URL.revokeObjectURL(next);
+  }, [picture]);
+
+  return (
+    <button type="button" className="photo-card" onClick={onOpen} aria-label={`Play ${picture.name}`}>
+      {url ? <img src={url} alt="" /> : <span className="photo-placeholder" />}
+    </button>
+  );
+}
+
 function PlayerLine({ total }: { total: PlayerTotal }) {
   const stars = total.stars === 1 ? "1 star" : `${total.stars} stars`;
+  const fun = funPlayerByName(total.name);
+  const label = fun ? `${fun.picture} ${fun.name}` : total.name;
   return (
     <>
-      {total.name} has {stars} and {total.points.toLocaleString()} points.
+      {label} has {stars} and {total.points.toLocaleString()} points.
     </>
   );
 }

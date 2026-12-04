@@ -71,3 +71,43 @@ export function createScoreId(): string {
   if (typeof crypto !== "undefined" && "randomUUID" in crypto) return crypto.randomUUID();
   return `score-${Date.now()}-${Math.random().toString(16).slice(2)}`;
 }
+
+export type BestRecord = {
+  id: string;
+  kind: PuzzleKind;
+  pieceCount: number;
+  bestMoves: number;
+  bestMovesName: string;
+  bestElapsedMs: number;
+  bestElapsedName: string;
+};
+
+export function bestRecords(entries: ScoreEntry[]): BestRecord[] {
+  const grouped = new Map<string, BestRecord>();
+  const ordered = [...entries].sort((a, b) => a.savedAt - b.savedAt || a.id.localeCompare(b.id));
+  for (const entry of ordered) {
+    const id = `${entry.kind}:${entry.pieceCount}`;
+    const current = grouped.get(id);
+    if (!current) {
+      grouped.set(id, {
+        id,
+        kind: entry.kind,
+        pieceCount: entry.pieceCount,
+        bestMoves: entry.moves,
+        bestMovesName: entry.name,
+        bestElapsedMs: entry.elapsedMs,
+        bestElapsedName: entry.name,
+      });
+      continue;
+    }
+    if (entry.moves < current.bestMoves) {
+      current.bestMoves = entry.moves;
+      current.bestMovesName = entry.name;
+    }
+    if (entry.elapsedMs < current.bestElapsedMs) {
+      current.bestElapsedMs = entry.elapsedMs;
+      current.bestElapsedName = entry.name;
+    }
+  }
+  return [...grouped.values()].sort((a, b) => a.pieceCount - b.pieceCount || a.kind.localeCompare(b.kind));
+}

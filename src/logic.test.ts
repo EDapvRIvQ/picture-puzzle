@@ -3,7 +3,8 @@ import { pieceEdges } from "./edges";
 import { describeLayout, LAYOUTS, layoutForCount, stepCount } from "./layouts";
 import { photosFromFileList, scanNote } from "./photos";
 import { mulberry32 } from "./random";
-import { formatClock, mergeScoreEntries, scorePuzzle, totalsByName, type ScoreEntry } from "./score";
+import { bestRecords, formatClock, mergeScoreEntries, scorePuzzle, totalsByName, type ScoreEntry } from "./score";
+import { FUN_PLAYERS, funPlayerByName } from "./funNames";
 import { isSolved, mixTiles, neighborIndexes, slideDirection, slideTile, solvedTiles } from "./sliding";
 
 describe("layouts", () => {
@@ -110,6 +111,32 @@ describe("scores", () => {
     const merged = mergeScoreEntries([saved], [{ ...older, id: "older" }, { ...saved, score: 1 }]);
     expect(merged.map((score) => score.name)).toEqual(["Sam", "Ada"]);
     expect(merged[0]?.score).toBe(400);
+  });
+
+  it("keeps the fewest moves and the fastest time for each puzzle size", () => {
+    const careful = { ...entry("Sunny Fox", 400, 2), moves: 4, elapsedMs: 120_000 };
+    const speedy = { ...entry("Brave Bear", 400, 3), moves: 20, elapsedMs: 10_000, id: "speedy" };
+    expect(bestRecords([careful, speedy])).toEqual([
+      {
+        id: "jigsaw:4",
+        kind: "jigsaw",
+        pieceCount: 4,
+        bestMoves: 4,
+        bestMovesName: "Sunny Fox",
+        bestElapsedMs: 10_000,
+        bestElapsedName: "Brave Bear",
+      },
+    ]);
+  });
+});
+
+describe("fun names", () => {
+  it("offers pictured fun names and finds one by the name a kid picked", () => {
+    expect(FUN_PLAYERS.length).toBeGreaterThan(3);
+    expect(FUN_PLAYERS.every((player) => player.picture.length > 0 && player.name.includes(" "))).toBe(true);
+    expect(new Set(FUN_PLAYERS.map((player) => player.id)).size).toBe(FUN_PLAYERS.length);
+    expect(funPlayerByName("sunny fox")?.picture).toBe(funPlayerByName("Sunny Fox")?.picture);
+    expect(funPlayerByName("someone else")).toBeNull();
   });
 });
 
