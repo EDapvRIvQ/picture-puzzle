@@ -1,10 +1,11 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { FunNamePicker } from "../components/FunNamePicker";
 import { ThemePicker } from "../components/ThemePicker";
 import { funPlayerByName } from "../funNames";
 import type { ThemeId } from "../themes";
 import { canPickDirectory } from "../photos";
 import { formatClock, totalsByName, type PlayerTotal } from "../score";
+import { STARTER_GROUPS, STARTERS, starterPreviewUrl, type Starter } from "../starters";
 import { listScores, type LibraryPuzzle, type SavedGame, type SavedPicture } from "../storage";
 
 type HomeScreenProps = {
@@ -20,6 +21,7 @@ type HomeScreenProps = {
   onFolderFiles: (files: File[]) => void;
   onPhoto: (file: File) => void;
   onSample: () => void;
+  onStarter: (id: string) => void;
   onContinue: () => void;
   onForget: () => void;
   onOpenPicture: (picture: SavedPicture) => void;
@@ -45,6 +47,7 @@ export function HomeScreen({
   onFolderFiles,
   onPhoto,
   onSample,
+  onStarter,
   onContinue,
   onForget,
   onOpenPicture,
@@ -166,6 +169,24 @@ export function HomeScreen({
           Try a sample picture
         </button>
       </div>
+      <section className="starter-block">
+        <h2>Drawn pictures</h2>
+        {STARTER_GROUPS.map((group) => {
+          const items = STARTERS.filter((starter) => starter.group === group.id);
+          if (items.length === 0) return null;
+          return (
+            <div key={group.id} className="starter-group">
+              <h3>{group.title}</h3>
+              <p className="hint">{group.blurb}</p>
+              <div className="starter-grid">
+                {items.map((starter) => (
+                  <StarterCard key={starter.id} starter={starter} onPlay={() => onStarter(starter.id)} />
+                ))}
+              </div>
+            </div>
+          );
+        })}
+      </section>
       <p className="hint">Pictures you open, puzzles, scores, and the look you pick stay on this computer.</p>
       {folderSupported ? null : (
         <p className="hint">This browser opens a camera card as a folder. Choose the card, or the DCIM folder inside it.</p>
@@ -292,5 +313,15 @@ function PlayerLine({ total }: { total: PlayerTotal }) {
     <>
       {label} has {stars} and {total.points.toLocaleString()} points.
     </>
+  );
+}
+
+function StarterCard({ starter, onPlay }: { starter: Starter; onPlay: () => void }) {
+  const url = useMemo(() => starterPreviewUrl(starter), [starter]);
+  return (
+    <button type="button" className="starter-card" onClick={onPlay}>
+      <img src={url} alt="" />
+      {starter.name}
+    </button>
   );
 }

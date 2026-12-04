@@ -6,6 +6,7 @@ import { photosFromFileList, pickCameraFolder, scanNote, type PhotoFile } from "
 import { pictureBlob, pictureDataUrl, pictureFromBlob, pictureFromDataUrl, type Picture } from "./picture";
 import { createScoreId } from "./score";
 import { drawSamplePicture } from "./sample";
+import { loadStarterPicture } from "./starters";
 import { GalleryScreen } from "./screens/GalleryScreen";
 import { HomeScreen } from "./screens/HomeScreen";
 import { PlayScreen } from "./screens/PlayScreen";
@@ -208,6 +209,22 @@ export function App() {
     });
   }, [rememberPicture]);
 
+  const onStarter = useCallback(
+    (id: string) => {
+      setError(null);
+      setNotice(null);
+      setBusy("Opening the picture…");
+      void loadStarterPicture(id)
+        .then(async (picture) => {
+          const pictureId = await rememberPicture(picture);
+          setScreen({ name: "setup", picture, pictureId });
+        })
+        .catch(() => setError("That picture could not be opened."))
+        .finally(() => setBusy(null));
+    },
+    [rememberPicture],
+  );
+
   const openSaved = useCallback(
     async (game: SavedGame) => {
       setError(null);
@@ -373,6 +390,7 @@ export function App() {
         onFolderFiles={onFolderFiles}
         onPhoto={(file) => void openPicture(file)}
         onSample={onSample}
+        onStarter={onStarter}
         onContinue={() => void onContinue()}
         onForget={onForget}
         onOpenPicture={(picture) => void onOpenLibraryPicture(picture)}

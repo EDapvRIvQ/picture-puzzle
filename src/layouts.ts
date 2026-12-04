@@ -5,9 +5,9 @@ export type Layout = {
 };
 
 export const PRESETS = [
-  { id: "easy", label: "Easy", count: 4 },
-  { id: "medium", label: "Medium", count: 9 },
-  { id: "hard", label: "Hard", count: 16 },
+  { id: "easy", label: "Easy", count: 4, pieces: "Fewer pieces · 4" },
+  { id: "medium", label: "Medium", count: 9, pieces: "9 pieces" },
+  { id: "hard", label: "Hard", count: 16, pieces: "More pieces · 16" },
 ] as const;
 
 export function difficultyLabel(count: number): string {

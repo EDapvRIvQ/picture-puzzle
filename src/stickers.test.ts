@@ -15,7 +15,8 @@ describe("stickers", () => {
 
 describe("starter puzzles", () => {
   it("uses a short name and a stable id for each picture", () => {
-    expect(STARTERS.map((starter) => starter.name)).toEqual(["Sunny", "Kitty", "Boat", "Rainbow"]);
+    expect(STARTERS.slice(0, 4).map((starter) => starter.name)).toEqual(["Sunny", "Kitty", "Boat", "Rainbow"]);
+    expect(STARTERS.length).toBeGreaterThan(4);
     expect(new Set(STARTERS.map((starter) => starter.id)).size).toBe(STARTERS.length);
   });
 });

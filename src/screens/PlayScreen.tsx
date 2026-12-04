@@ -8,12 +8,13 @@ import { SlidingBoard } from "../components/SlidingBoard";
 import { SoundButton } from "../components/SoundButton";
 import { funPlayerByName } from "../funNames";
 import { buildJigsaw } from "../jigsaw";
+import { gentleHintNote } from "../hint";
 import { describeLayout, type Layout } from "../layouts";
 import { pictureDataUrl, type Picture } from "../picture";
 import { createScoreId, formatClock, scorePuzzle } from "../score";
 import { downloadCanvas, renderSheet } from "../sheet";
 import { mixTiles } from "../sliding";
-import { triggerCelebration, type CelebrationVisual } from "../sound";
+import { playTone, triggerCelebration, type CelebrationVisual } from "../sound";
 import type { JigsawProgress, LibraryPuzzle, SavedGame } from "../storage";
 import { KID_STORAGE_MESSAGE, addScore, rememberGame, saveGame, saveLibraryPuzzle, updateScoreName } from "../storage";
 import type { PuzzleKind } from "../types";
@@ -107,6 +108,8 @@ export function PlayScreen({
   const [saveRequest, setSaveRequest] = useState(0);
   const [sessionSeed, setSessionSeed] = useState(seed);
   const [celebration, setCelebration] = useState<CelebrationVisual | "off">("off");
+  const [hintToken, setHintToken] = useState(0);
+  const [hintNote, setHintNote] = useState<string | null>(null);
   const [namesOpen, setNamesOpen] = useState(playerName.trim().length === 0);
   const [leaveChoice, setLeaveChoice] = useState<null | "picture" | "count">(null);
   if (sessionSeed !== seed) {
@@ -462,6 +465,18 @@ export function PlayScreen({
               {formatClock(shownElapsed)} · {shownMoves} {shownMoves === 1 ? "move" : "moves"}
             </p>
             <p className="hint layout-note">{describeLayout(layout)}</p>
+            {hintNote && !won ? <p className="status-line play-note">{hintNote}</p> : null}
+            <button
+              type="button"
+              className="action hint-button"
+              onClick={() => {
+                playTone("hint", soundOn);
+                setHintNote(gentleHintNote(kind));
+                setHintToken((token) => token + 1);
+              }}
+            >
+              Gentle hint
+            </button>
           </div>
         </aside>
         {kind === "jigsaw" && jigsaw ? (
@@ -472,6 +487,7 @@ export function PlayScreen({
             rows={layout.rows}
             initial={freshJigsaw}
             soundOn={soundOn}
+            hintToken={hintToken}
             onChange={setJigsawProgress}
             onMove={() => {
               if (wonRef.current) return;
@@ -489,6 +505,7 @@ export function PlayScreen({
             rows={layout.rows}
             initialTiles={freshTiles}
             soundOn={soundOn}
+            hintToken={hintToken}
             onChange={setSlidingTiles}
             onMove={() => {
               if (wonRef.current) return;

@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 // The stylesheet is read as text so the reduced-motion rule can be checked.
-// @ts-expect-error Node's fs types are not part of the app compile target.
 import { readFileSync } from "node:fs";
 import { contrastRatio, loadTheme, readablePairs, resolveThemeId, saveTheme, themeStyles, THEMES } from "./themes";
 
