@@ -5,7 +5,7 @@ import { photosFromFileList, scanNote } from "./photos";
 import { mulberry32 } from "./random";
 import { bestRecords, formatClock, mergeScoreEntries, scorePuzzle, totalsByName, type ScoreEntry } from "./score";
 import { FUN_PLAYERS, funPlayerByName } from "./funNames";
-import { isSolved, mixTiles, neighborIndexes, slideDirection, slideTile, solvedTiles } from "./sliding";
+import { hintIndex, isSolved, mixTiles, neighborIndexes, slideDirection, slideTile, solvedTiles } from "./sliding";
 
 describe("layouts", () => {
   it("offers grids from 4 through 100 pieces", () => {
@@ -185,6 +185,11 @@ describe("sliding", () => {
       tiles = next;
     }
     expect(isSolved(tiles)).toBe(true);
+  });
+
+  it("glows a move that puts a picture closer to home", () => {
+    expect(hintIndex([0, 1, 2, -1], 2, 2)).toBeNull();
+    expect(hintIndex([0, 1, -1, 2], 2, 2)).toBe(3);
   });
 
   it("slides a neighbor with the arrow keys", () => {

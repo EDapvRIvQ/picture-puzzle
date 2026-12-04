@@ -16,7 +16,28 @@ export type ScoreEntry = {
   moves: number;
   elapsedMs: number;
   savedAt: number;
+  puzzleId?: string;
+  playerId?: string;
+  emoji?: string;
 };
+
+export function isScoreEntry(value: unknown): value is ScoreEntry {
+  if (!value || typeof value !== "object") return false;
+  const entry = value as Partial<ScoreEntry>;
+  if (entry.puzzleId !== undefined && typeof entry.puzzleId !== "string") return false;
+  if (entry.playerId !== undefined && typeof entry.playerId !== "string") return false;
+  if (entry.emoji !== undefined && typeof entry.emoji !== "string") return false;
+  return (
+    typeof entry.id === "string" &&
+    typeof entry.name === "string" &&
+    typeof entry.score === "number" &&
+    (entry.kind === "jigsaw" || entry.kind === "sliding") &&
+    typeof entry.pieceCount === "number" &&
+    typeof entry.moves === "number" &&
+    typeof entry.elapsedMs === "number" &&
+    typeof entry.savedAt === "number"
+  );
+}
 
 export type PlayerTotal = {
   name: string;
@@ -40,6 +61,21 @@ export function formatClock(elapsedMs: number): string {
   const minutes = Math.floor(total / 60);
   const seconds = total % 60;
   return `${minutes}:${seconds.toString().padStart(2, "0")}`;
+}
+
+export function starsForPlayer(
+  entries: ScoreEntry[],
+  player: { id: string; nickname: string },
+): { stars: number; points: number } {
+  const nickname = player.nickname.trim().toLocaleLowerCase();
+  const mine = entries.filter((entry) => {
+    if (entry.playerId) return entry.playerId === player.id;
+    return nickname.length > 0 && entry.name.trim().toLocaleLowerCase() === nickname;
+  });
+  return {
+    stars: mine.length,
+    points: mine.reduce((sum, entry) => sum + entry.score, 0),
+  };
 }
 
 export function totalsByName(entries: ScoreEntry[]): PlayerTotal[] {

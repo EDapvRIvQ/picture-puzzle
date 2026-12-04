@@ -14,7 +14,7 @@ type SetupScreenProps = {
 export function SetupScreen({ picture, busy, onBack, onStart }: SetupScreenProps) {
   const previewUrl = useMemo(() => picture.canvas.toDataURL("image/jpeg", 0.85), [picture]);
   const [kind, setKind] = useState<PuzzleKind>("jigsaw");
-  const [presetId, setPresetId] = useState<(typeof PRESETS)[number]["id"] | "custom">("little");
+  const [presetId, setPresetId] = useState<(typeof PRESETS)[number]["id"] | "custom">("easy");
   const [count, setCount] = useState(4);
   const layout = layoutForCount(count);
   const atStart = count === LAYOUTS[0]?.count;
