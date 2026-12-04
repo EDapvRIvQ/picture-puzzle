@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { playTone } from "../sound";
-import { EMPTY, isSolved, neighborIndexes, slideDirection, slideTile, type SlideDirection } from "../sliding";
+import { EMPTY, hintIndex, isSolved, neighborIndexes, slideDirection, slideTile, type SlideDirection } from "../sliding";
 
 type SlidingBoardProps = {
   pictureUrl: string;
@@ -9,6 +9,7 @@ type SlidingBoardProps = {
   rows: number;
   initialTiles: number[];
   soundOn: boolean;
+  hintToken: number;
   onChange: (tiles: number[]) => void;
   onMove: () => void;
   onWin: () => void;
@@ -21,11 +22,13 @@ export function SlidingBoard({
   rows,
   initialTiles,
   soundOn,
+  hintToken,
   onChange,
   onMove,
   onWin,
 }: SlidingBoardProps) {
   const [tiles, setTiles] = useState(initialTiles);
+  const [glowIndex, setGlowIndex] = useState<number | null>(null);
   const [boardSize, setBoardSize] = useState({ width: 640, height: 420 });
   const frameRef = useRef<HTMLDivElement>(null);
   const tilesRef = useRef(tiles);
@@ -38,6 +41,16 @@ export function SlidingBoard({
   onMoveRef.current = onMove;
   onWinRef.current = onWin;
   soundRef.current = soundOn;
+  const seenHint = useRef(0);
+
+  useEffect(() => {
+    if (hintToken === seenHint.current) return;
+    seenHint.current = hintToken;
+    const index = hintIndex(tilesRef.current, cols, rows);
+    setGlowIndex(index);
+    const timeout = window.setTimeout(() => setGlowIndex(null), 1600);
+    return () => window.clearTimeout(timeout);
+  }, [cols, hintToken, rows]);
   const wonRef = useRef(false);
 
   useEffect(() => {
@@ -124,7 +137,7 @@ export function SlidingBoard({
               <button
                 key={`${tile}-${index}`}
                 type="button"
-                className="sliding-tile"
+                className={glowIndex === index ? "sliding-tile hint-tile" : "sliding-tile"}
                 data-tile={tile}
                 disabled={!movable}
                 aria-label={`Picture tile ${tile + 1}${movable ? ", next to the empty spot" : ""}`}
@@ -139,7 +152,9 @@ export function SlidingBoard({
           })}
         </div>
       </div>
-      <p className="hint">Tap a picture next to the empty spot, or use the arrow keys.</p>
+      {isSolved(tiles) ? null : (
+        <p className="hint">Tap a picture next to the empty spot, or use the arrow keys.</p>
+      )}
     </div>
   );
 }

@@ -9,6 +9,7 @@ type JigsawBoardProps = {
   rows: number;
   initial: JigsawProgress;
   soundOn: boolean;
+  hintToken: number;
   onChange: (progress: JigsawProgress) => void;
   onMove: () => void;
   onWin: () => void;
@@ -29,12 +30,13 @@ type Drag = {
 
 const TAP_SLOP = 12;
 
-export function JigsawBoard({ pieces, cols, rows, initial, soundOn, onChange, onMove, onWin }: JigsawBoardProps) {
+export function JigsawBoard({ pieces, cols, rows, initial, soundOn, hintToken, onChange, onMove, onWin }: JigsawBoardProps) {
   const [placed, setPlaced] = useState<number[]>(initial.placed);
   const [tray, setTray] = useState<number[]>(initial.tray);
   const [draggingId, setDraggingId] = useState<number | null>(null);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [pulseId, setPulseId] = useState<number | null>(null);
+  const [hintPieceId, setHintPieceId] = useState<number | null>(null);
   const [boardSize, setBoardSize] = useState({ width: 640, height: 420 });
   const frameRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<Drag | null>(null);
@@ -42,6 +44,7 @@ export function JigsawBoard({ pieces, cols, rows, initial, soundOn, onChange, on
   const missesRef = useRef<Record<number, number>>({});
   const placedRef = useRef(placed);
   const trayRef = useRef(tray);
+  const seenHint = useRef(0);
   const onChangeRef = useRef(onChange);
   const onMoveRef = useRef(onMove);
   const onWinRef = useRef(onWin);
@@ -82,6 +85,16 @@ export function JigsawBoard({ pieces, cols, rows, initial, soundOn, onChange, on
     onChangeRef.current({ placed, tray });
     if (placed.length === pieces.length) onWinRef.current();
   }, [placed, pieces.length, tray]);
+
+  useEffect(() => {
+    if (hintToken === seenHint.current) return;
+    seenHint.current = hintToken;
+    const id = trayRef.current[0];
+    setHintPieceId(id ?? null);
+    if (id === undefined) return;
+    const timeout = window.setTimeout(() => setHintPieceId(null), 1600);
+    return () => window.clearTimeout(timeout);
+  }, [hintToken]);
 
   useEffect(() => {
     if (pulseId === null) return;
@@ -270,7 +283,15 @@ export function JigsawBoard({ pieces, cols, rows, initial, soundOn, onChange, on
               <button
                 key={id}
                 type="button"
-                className={draggingId === id ? "tray-piece is-dragging" : selected ? "tray-piece is-selected" : "tray-piece"}
+                className={
+                  draggingId === id
+                    ? "tray-piece is-dragging"
+                    : hintPieceId === id
+                      ? "tray-piece hint-piece"
+                      : selected
+                        ? "tray-piece is-selected"
+                        : "tray-piece"
+                }
                 data-piece={id}
                 aria-pressed={selected}
                 aria-label={`Piece in row ${piece.row + 1}, column ${piece.col + 1}`}

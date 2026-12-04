@@ -1,14 +1,28 @@
 import { libraryImage, saveLibraryPuzzle } from "./library";
-import { pictureFromCanvas, type Picture } from "./picture";
+import { pictureFromCanvas, pictureFromSvg, svgDataUrl, type Picture } from "./picture";
+import { THEME_PICTURES } from "./pictureThemes";
+
+export const STARTER_GROUPS = [
+  { id: "pictures", title: "Pictures", blurb: "A sunny day, a kitty, a boat, and a rainbow." },
+  { id: "nature", title: "Nature", blurb: "Trees, hills, and sky." },
+  { id: "animals", title: "Animals", blurb: "A duck and a turtle." },
+  { id: "trucks", title: "Trucks", blurb: "A big truck and a little truck." },
+  { id: "bayou", title: "Bayou", blurb: "Drawings of a Louisiana bayou." },
+] as const;
+
+export type StarterGroup = (typeof STARTER_GROUPS)[number]["id"];
 
 export type Starter = {
   id: string;
   name: string;
+  group: StarterGroup;
   createdAt: number;
-  draw: () => Picture;
+  svg?: string;
+  draw?: () => Picture;
 };
 
 const SEEDED_KEY = "picture-puzzle-starters-seeded";
+const SEEDED_VERSION = "2";
 const cache = new Map<string, Picture>();
 
 function blank(): { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D } {
@@ -174,39 +188,66 @@ function drawRainbow(): Picture {
   return pictureFromCanvas(canvas, "Rainbow");
 }
 
+const themeStarters: Starter[] = THEME_PICTURES.map((picture, index) => ({
+  id: picture.id,
+  name: picture.name,
+  group: picture.theme,
+  createdAt: 5 + index,
+  svg: picture.svg,
+}));
+
 export const STARTERS: Starter[] = [
-  { id: "starter-sunny", name: "Sunny", createdAt: 4, draw: drawSunny },
-  { id: "starter-kitty", name: "Kitty", createdAt: 3, draw: drawKitty },
-  { id: "starter-boat", name: "Boat", createdAt: 2, draw: drawBoat },
-  { id: "starter-rainbow", name: "Rainbow", createdAt: 1, draw: drawRainbow },
+  { id: "starter-sunny", name: "Sunny", group: "pictures", createdAt: 4, draw: drawSunny },
+  { id: "starter-kitty", name: "Kitty", group: "pictures", createdAt: 3, draw: drawKitty },
+  { id: "starter-boat", name: "Boat", group: "pictures", createdAt: 2, draw: drawBoat },
+  { id: "starter-rainbow", name: "Rainbow", group: "pictures", createdAt: 1, draw: drawRainbow },
+  ...themeStarters,
 ];
 
 export function starterPicture(id: string): Picture {
   const cached = cache.get(id);
   if (cached) return cached;
   const starter = STARTERS.find((item) => item.id === id);
-  if (!starter) throw new Error("Unknown starter puzzle");
+  if (!starter?.draw) throw new Error("Unknown starter puzzle");
   const picture = starter.draw();
   cache.set(id, picture);
   return picture;
 }
 
+export async function loadStarterPicture(id: string): Promise<Picture> {
+  const cached = cache.get(id);
+  if (cached) return cached;
+  const starter = STARTERS.find((item) => item.id === id);
+  if (!starter) throw new Error("Unknown starter puzzle");
+  let picture: Picture | null = null;
+  if (starter.svg) picture = await pictureFromSvg(starter.svg, starter.name);
+  else if (starter.draw) picture = starter.draw();
+  if (!picture) throw new Error("Unknown starter puzzle");
+  cache.set(id, picture);
+  return picture;
+}
+
+export function starterPreviewUrl(starter: Starter): string {
+  if (starter.svg) return svgDataUrl(starter.svg);
+  return starterPicture(starter.id).canvas.toDataURL("image/jpeg", 0.8);
+}
+
 export async function seedStartersOnce(): Promise<void> {
   try {
-    if (localStorage.getItem(SEEDED_KEY) === "yes") return;
+    if (localStorage.getItem(SEEDED_KEY) === SEEDED_VERSION) return;
   } catch {
     // Keep going. The pictures can still be saved.
   }
   for (const starter of STARTERS) {
     const existing = await libraryImage(starter.id);
     if (existing) continue;
-    await saveLibraryPuzzle(starter.name, starterPicture(starter.id), {
+    await saveLibraryPuzzle(starter.name, await loadStarterPicture(starter.id), {
       id: starter.id,
       createdAt: starter.createdAt,
     });
   }
   try {
-    localStorage.setItem(SEEDED_KEY, "yes");
+    localStorage.setItem(SEEDED_KEY, SEEDED_VERSION);
   } catch {
     // The pictures are already saved.
   }

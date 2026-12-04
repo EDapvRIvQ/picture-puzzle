@@ -37,6 +37,32 @@ export async function pictureFromDataUrl(dataUrl: string, name: string): Promise
   return pictureFromBlob(blob, name);
 }
 
+export function svgDataUrl(svg: string): string {
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+}
+
+export function pictureFromSvg(svg: string, name: string): Promise<Picture> {
+  return new Promise((resolve, reject) => {
+    const image = new Image();
+    image.onload = () => {
+      const canvas = document.createElement("canvas");
+      canvas.width = 1200;
+      canvas.height = 900;
+      const context = canvas.getContext("2d");
+      if (!context) {
+        reject(new Error("Could not draw the picture"));
+        return;
+      }
+      context.drawImage(image, 0, 0, canvas.width, canvas.height);
+      resolve(pictureFromCanvas(canvas, name));
+    };
+    image.onerror = () => {
+      reject(new Error("Could not draw the picture"));
+    };
+    image.src = svgDataUrl(svg);
+  });
+}
+
 export function pictureDataUrl(picture: Picture): string {
   return picture.canvas.toDataURL("image/jpeg", 0.85);
 }
