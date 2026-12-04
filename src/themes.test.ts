@@ -72,6 +72,16 @@ describe("readable colors", () => {
     }
   });
 
+  it("keeps the Classic orange button at least 4.5 to 1", () => {
+    const classic = THEMES.find((theme) => theme.id === "classic");
+    expect(classic).toBeDefined();
+    if (!classic) return;
+    expect(contrastRatio(classic.primaryInk, classic.primaryBg)).toBeGreaterThanOrEqual(4.5);
+    const css = readFileSync(new URL("./styles.css", import.meta.url), "utf8");
+    expect(css).toContain(`background: ${classic.primaryBg}`);
+    expect(css).toContain(`color: ${classic.primaryInk}`);
+  });
+
   it("keeps the new themes at WCAG AA for text", () => {
     for (const theme of THEMES) {
       if (theme.id === "classic") continue;

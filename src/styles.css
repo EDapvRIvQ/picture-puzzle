@@ -254,9 +254,9 @@ h1 {
 
 .action.primary,
 .start-button {
-  background: #ef7d32;
+  background: #c2410c;
   color: #fffaf3;
-  box-shadow: 0 8px 0 #c45e1c;
+  box-shadow: 0 8px 0 #8a320c;
 }
 
 .action.secondary {
@@ -290,7 +290,7 @@ h1 {
 
 .action.primary:active,
 .start-button:active {
-  box-shadow: 0 4px 0 #c45e1c;
+  box-shadow: 0 4px 0 #8a320c;
 }
 
 .action:disabled,
