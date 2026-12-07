@@ -712,21 +712,27 @@ label.action {
   animation: record-pop 0.6s ease;
 }
 
-.win-party {
+.confetti {
   position: relative;
-  height: 64px;
+  height: 72px;
   margin: -4px 0 8px;
   overflow: hidden;
   pointer-events: none;
 }
 
-.confetti {
+.confetti-bit {
   position: absolute;
-  top: -16px;
+  top: 0;
   width: 14px;
   height: 18px;
   border-radius: 4px;
-  animation: confetti-fall 2.2s ease-in forwards;
+  animation: confetti-fall 1.15s ease-in forwards;
+}
+
+.celebration-still {
+  font-size: 2rem;
+  letter-spacing: 0.15em;
+  margin: 0 0 4px;
 }
 
 .name-field {
@@ -1116,11 +1122,11 @@ label.action {
 
 @keyframes confetti-fall {
   0% {
-    transform: translateY(0) rotate(0deg);
+    transform: translate3d(0, -8px, 0) rotate(0deg);
     opacity: 1;
   }
   100% {
-    transform: translateY(78px) rotate(160deg);
+    transform: translate3d(var(--drift), 190px, 0) rotate(180deg);
     opacity: 0;
   }
 }
@@ -1233,7 +1239,8 @@ label.action {
   .record-pop,
   .sticker-pop,
   .win-banner.is-party,
-  .confetti,
+  .confetti-bit,
+  .celebration-still,
   .tray-piece.hint-piece,
   .sliding-tile.hint-tile,
   .placed-piece.pop,
@@ -1246,8 +1253,9 @@ label.action {
     transition: none;
   }
 
-  .confetti {
-    display: none;
+  .confetti-bit {
+    animation: none;
+    opacity: 1;
   }
 }
 

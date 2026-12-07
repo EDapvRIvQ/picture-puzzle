@@ -17,6 +17,28 @@ export function soundButtonLabel(soundOn: boolean): string {
   return soundOn ? "Quiet" : "Hear sound";
 }
 
+export type CelebrationVisual = "confetti" | "still";
+
+const WIN_PEAK = 0.04;
+
+export function prefersReducedMotion(): boolean {
+  if (typeof matchMedia !== "function") return false;
+  return matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+function blip(ctx: AudioContext, start: number, frequency: number, duration: number, peak: number): void {
+  const oscillator = ctx.createOscillator();
+  const gain = ctx.createGain();
+  oscillator.type = "triangle";
+  oscillator.frequency.setValueAtTime(frequency, start);
+  oscillator.connect(gain);
+  gain.connect(ctx.destination);
+  gain.gain.setValueAtTime(0.0001, start);
+  gain.gain.exponentialRampToValueAtTime(peak, start + 0.012);
+  gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+  begin(oscillator, gain, start, start + duration + 0.02);
+}
+
 export function stopSounds(): void {
   const ctx = audioContext;
   const now = ctx?.currentTime ?? 0;
@@ -92,24 +114,18 @@ export function playTone(kind: SoundKind, enabled: boolean): void {
     return;
   }
   if (kind === "win") {
-    const notes = [523, 659, 784, 1046];
-    for (let index = 0; index < notes.length; index += 1) {
-      const frequency = notes[index];
-      if (frequency === undefined) continue;
-      const oscillator = ctx.createOscillator();
-      const gain = ctx.createGain();
-      oscillator.connect(gain);
-      gain.connect(ctx.destination);
-      const start = now + index * 0.14;
-      oscillator.type = "triangle";
-      oscillator.frequency.setValueAtTime(frequency, start);
-      gain.gain.setValueAtTime(0.0001, start);
-      gain.gain.exponentialRampToValueAtTime(0.06, start + 0.03);
-      gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.28);
-      begin(oscillator, gain, start, start + 0.3);
-    }
+    const calm = prefersReducedMotion();
+    const notes = calm ? [784] : [523.25, 659.25, 783.99, 1046.5];
+    notes.forEach((frequency, index) => {
+      blip(ctx, now + index * 0.08, frequency, calm ? 0.12 : 0.15, WIN_PEAK);
+    });
     return;
   }
   const unexpected: never = kind;
   throw new Error(`Unknown sound ${String(unexpected)}`);
+}
+
+export function triggerCelebration(soundOn: boolean): CelebrationVisual {
+  playTone("win", soundOn);
+  return prefersReducedMotion() ? "still" : "confetti";
 }
