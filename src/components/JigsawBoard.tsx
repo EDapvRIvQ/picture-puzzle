@@ -14,11 +14,17 @@ type JigsawBoardProps = {
   onWin: () => void;
 };
 
+const MIN_CELL = 48;
+const TAP_SLOP = 18;
+
 type Drag = {
   id: number;
   pointerId: number;
   offsetX: number;
   offsetY: number;
+  originX: number;
+  originY: number;
+  moved: boolean;
   width: number;
   height: number;
 };
@@ -28,7 +34,8 @@ export function JigsawBoard({ pieces, cols, rows, initial, soundOn, onChange, on
   const [tray, setTray] = useState<number[]>(initial.tray);
   const [draggingId, setDraggingId] = useState<number | null>(null);
   const [pulseId, setPulseId] = useState<number | null>(null);
-  const [boardSize, setBoardSize] = useState({ width: 640, height: 420 });
+  const [boardSize, setBoardSize] = useState({ width: 320, height: 220 });
+  const [trayHeight, setTrayHeight] = useState(96);
   const frameRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<Drag | null>(null);
   const floaterRef = useRef<HTMLDivElement>(null);
@@ -54,16 +61,24 @@ export function JigsawBoard({ pieces, cols, rows, initial, soundOn, onChange, on
     const measure = () => {
       const sample = pieces[0];
       const maxWidth = element.clientWidth;
-      const maxHeight = element.clientHeight;
-      if (!sample || maxWidth < 20 || maxHeight < 20) return;
+      if (!sample || maxWidth < 20) return;
       const aspect = (sample.cellWidth * cols) / (sample.cellHeight * rows);
+      const fraction = window.innerHeight < 520 ? 0.34 : 0.42;
+      const maxHeight = Math.max(120, Math.min(window.innerHeight * fraction, 640));
       let width = maxWidth;
       let height = width / aspect;
       if (height > maxHeight) {
         height = maxHeight;
         width = height * aspect;
       }
+      const cell = Math.min(width / cols, height / rows);
+      if (cell > 0 && cell < MIN_CELL) {
+        const scale = MIN_CELL / cell;
+        width *= scale;
+        height *= scale;
+      }
       setBoardSize({ width: Math.floor(width), height: Math.floor(height) });
+      setTrayHeight(window.innerHeight < 520 ? 64 : 96);
     };
     measure();
     const observer = new ResizeObserver(measure);
@@ -93,18 +108,34 @@ export function JigsawBoard({ pieces, cols, rows, initial, soundOn, onChange, on
     const move = (event: PointerEvent) => {
       const drag = dragRef.current;
       if (!drag || event.pointerId !== drag.pointerId) return;
+      const dx = event.clientX - drag.originX;
+      const dy = event.clientY - drag.originY;
+      if (dx * dx + dy * dy > TAP_SLOP * TAP_SLOP) drag.moved = true;
       const floater = floaterRef.current;
       if (!floater) return;
       floater.style.transform = `translate3d(${event.clientX - drag.offsetX}px, ${event.clientY - drag.offsetY}px, 0)`;
+    };
+
+    const placePiece = (id: number) => {
+      setPlaced((current) => (current.includes(id) ? current : [...current, id]));
+      setTray((current) => current.filter((pieceId) => pieceId !== id));
+      missesRef.current[id] = 0;
+      playTone("snap", soundRef.current);
     };
 
     const finish = (event: PointerEvent) => {
       const drag = dragRef.current;
       if (!drag || event.pointerId !== drag.pointerId) return;
       const cancelled = event.type === "pointercancel";
+      const moved = drag.moved;
+      const id = drag.id;
       hideFloater();
       if (cancelled) return;
       onMoveRef.current();
+      if (!moved) {
+        placePiece(id);
+        return;
+      }
       const slot = document.querySelector(`[data-slot="${drag.id}"]`);
       if (!(slot instanceof HTMLElement)) return;
       const rect = slot.getBoundingClientRect();
@@ -114,17 +145,14 @@ export function JigsawBoard({ pieces, cols, rows, initial, soundOn, onChange, on
         event.clientX <= rect.right + pad &&
         event.clientY >= rect.top - pad &&
         event.clientY <= rect.bottom + pad;
-      if (within(Math.max(18, minSide * 0.35))) {
-        setPlaced((current) => (current.includes(drag.id) ? current : [...current, drag.id]));
-        setTray((current) => current.filter((id) => id !== drag.id));
-        missesRef.current[drag.id] = 0;
-        playTone("snap", soundRef.current);
+      if (within(Math.max(24, minSide * 0.45))) {
+        placePiece(id);
         return;
       }
       if (within(Math.max(36, minSide * 0.9))) {
-        const misses = (missesRef.current[drag.id] ?? 0) + 1;
-        missesRef.current[drag.id] = misses;
-        if (misses >= 3) setPulseId(drag.id);
+        const misses = (missesRef.current[id] ?? 0) + 1;
+        missesRef.current[id] = misses;
+        if (misses >= 3) setPulseId(id);
       }
     };
 
@@ -147,9 +175,17 @@ export function JigsawBoard({ pieces, cols, rows, initial, soundOn, onChange, on
       pointerId: event.pointerId,
       offsetX: event.clientX - rect.left,
       offsetY: event.clientY - rect.top,
+      originX: event.clientX,
+      originY: event.clientY,
+      moved: false,
       width: rect.width,
       height: rect.height,
     };
+    try {
+      event.currentTarget.setPointerCapture(event.pointerId);
+    } catch {
+      // The window listeners still follow the finger when capture is refused.
+    }
     const floater = floaterRef.current;
     const image = floater?.querySelector("canvas");
     if (floater && image instanceof HTMLCanvasElement) {
@@ -207,8 +243,8 @@ export function JigsawBoard({ pieces, cols, rows, initial, soundOn, onChange, on
         {tray.map((id) => {
           const piece = byId.get(id);
           if (!piece) return null;
-          const displayHeight = 96;
-          const displayWidth = displayHeight * (piece.canvas.width / piece.canvas.height);
+          const displayHeight = trayHeight;
+          const displayWidth = Math.max(MIN_CELL, displayHeight * (piece.canvas.width / piece.canvas.height));
           return (
             <button
               key={id}
@@ -223,6 +259,7 @@ export function JigsawBoard({ pieces, cols, rows, initial, soundOn, onChange, on
           );
         })}
       </div>
+      <p className="hint">Tap a piece to put it in place, or drag it.</p>
       <div className="floater" ref={floaterRef} hidden>
         <canvas />
       </div>
