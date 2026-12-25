@@ -59,8 +59,8 @@ export function playTone(kind: SoundKind, enabled: boolean): void {
       blip(ctx, now, 640, 0.08, PEAK * 0.8, "triangle");
       return;
     }
-    blip(ctx, now, 494, 0.07, PEAK, "triangle");
-    blip(ctx, now + 0.05, 740, 0.08, PEAK * 0.75, "sine");
+    blip(ctx, now, 523.25, 0.05, PEAK, "triangle");
+    blip(ctx, now + 0.04, 783.99, 0.07, PEAK * 0.8, "sine");
     return;
   }
   if (kind === "slide") {

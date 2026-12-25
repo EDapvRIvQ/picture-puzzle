@@ -15,8 +15,8 @@ function score(overrides: Partial<ScoreEntry> & Pick<ScoreEntry, "id" | "name" |
   };
 }
 
-const fox: Player = { id: "fox", nickname: "Pip", emoji: "🦊" };
-const bear: Player = { id: "bear", nickname: "Bo", emoji: "🐻" };
+const fox: Player = { id: "fox", nickname: "Fox", emoji: "🦊" };
+const owl: Player = { id: "owl", nickname: "Owl", emoji: "🦉" };
 
 describe("personal records", () => {
   const next = {
@@ -35,7 +35,7 @@ describe("personal records", () => {
   it("notices a faster time without a better move count", () => {
     const earlier = score({
       id: "1",
-      name: "Pip",
+      name: "Fox",
       playerId: "fox",
       puzzleId: "sunny",
       elapsedMs: 60_000,
@@ -47,7 +47,7 @@ describe("personal records", () => {
   it("does not call a tie a new record", () => {
     const earlier = score({
       id: "1",
-      name: "Pip",
+      name: "Fox",
       playerId: "fox",
       puzzleId: "sunny",
       elapsedMs: 50_000,
@@ -59,7 +59,7 @@ describe("personal records", () => {
   it("ignores a different puzzle, player, difficulty, or puzzle type", () => {
     const other = score({
       id: "1",
-      name: "Pip",
+      name: "Fox",
       playerId: "fox",
       puzzleId: "beach",
       elapsedMs: 10_000,
@@ -74,23 +74,23 @@ describe("personal records", () => {
 describe("leaderboard ranks", () => {
   it("keeps each player's best time and fewest moves, per difficulty", () => {
     const rows = [
-      score({ id: "1", name: "Pip", playerId: "fox", puzzleId: "sunny", elapsedMs: 70_000, moves: 10, savedAt: 1 }),
-      score({ id: "2", name: "Pip", playerId: "fox", puzzleId: "sunny", elapsedMs: 40_000, moves: 12, savedAt: 2 }),
-      score({ id: "3", name: "Bo", playerId: "bear", puzzleId: "sunny", elapsedMs: 55_000, moves: 7, savedAt: 3 }),
-      score({ id: "4", name: "Bo", playerId: "bear", puzzleId: "sunny", elapsedMs: 90_000, moves: 20, pieceCount: 16, savedAt: 4 }),
-      score({ id: "5", name: "Pip", playerId: "fox", puzzleId: "sunny", elapsedMs: 5_000, moves: 1, kind: "sliding", savedAt: 5 }),
+      score({ id: "1", name: "Fox", playerId: "fox", puzzleId: "sunny", elapsedMs: 70_000, moves: 10, savedAt: 1 }),
+      score({ id: "2", name: "Fox", playerId: "fox", puzzleId: "sunny", elapsedMs: 40_000, moves: 12, savedAt: 2 }),
+      score({ id: "3", name: "Owl", playerId: "owl", puzzleId: "sunny", elapsedMs: 55_000, moves: 7, savedAt: 3 }),
+      score({ id: "4", name: "Owl", playerId: "owl", puzzleId: "sunny", elapsedMs: 90_000, moves: 20, pieceCount: 16, savedAt: 4 }),
+      score({ id: "5", name: "Fox", playerId: "fox", puzzleId: "sunny", elapsedMs: 5_000, moves: 1, kind: "sliding", savedAt: 5 }),
     ];
-    const boards = boardsFor(rows, "jigsaw", [fox, bear]);
+    const boards = boardsFor(rows, "jigsaw", [fox, owl]);
     expect(boards.map((board) => board.label)).toEqual(["Easy", "Hard"]);
     expect(boards[0]?.fastest.map((row) => [row.name, row.elapsedMs, row.emoji])).toEqual([
-      ["Pip", 40_000, "🦊"],
-      ["Bo", 55_000, "🐻"],
+      ["Fox", 40_000, "🦊"],
+      ["Owl", 55_000, "🦉"],
     ]);
     expect(boards[0]?.fewestMoves.map((row) => [row.name, row.moves])).toEqual([
-      ["Bo", 7],
-      ["Pip", 10],
+      ["Owl", 7],
+      ["Fox", 10],
     ]);
-    expect(boards[1]?.fastest.map((row) => row.name)).toEqual(["Bo"]);
+    expect(boards[1]?.fastest.map((row) => row.name)).toEqual(["Owl"]);
     expect(difficultyLabel(12)).toBe("12 pieces");
   });
 });
@@ -99,7 +99,7 @@ describe("players and older scores", () => {
   it("merges players without dropping the ones already on the phone", () => {
     const incoming = Array.from({ length: 8 }, (_, index) => ({
       id: `new-${index}`,
-      nickname: `Pal ${index}`,
+      nickname: `Friend ${index}`,
       emoji: "🌟",
     }));
     const merged = mergePlayerLists([fox], incoming);
@@ -110,12 +110,12 @@ describe("players and older scores", () => {
 
   it("keeps stars for a player id, and for an older score that only has a name", () => {
     const rows = [
-      score({ id: "1", name: "Pip", playerId: "fox", elapsedMs: 1, moves: 1, score: 400 }),
-      score({ id: "2", name: "pip", elapsedMs: 1, moves: 1, score: 900 }),
-      score({ id: "3", name: "Bo", playerId: "bear", elapsedMs: 1, moves: 1, score: 100 }),
+      score({ id: "1", name: "Fox", playerId: "fox", elapsedMs: 1, moves: 1, score: 400 }),
+      score({ id: "2", name: "fox", elapsedMs: 1, moves: 1, score: 900 }),
+      score({ id: "3", name: "Owl", playerId: "owl", elapsedMs: 1, moves: 1, score: 100 }),
     ];
     expect(starsForPlayer(rows, fox)).toEqual({ stars: 2, points: 1300 });
-    expect(isScoreEntry({ id: "old", name: "Sam", score: 10, kind: "jigsaw", pieceCount: 4, moves: 4, elapsedMs: 1000, savedAt: 1 })).toBe(
+    expect(isScoreEntry({ id: "old", name: "Otter", score: 10, kind: "jigsaw", pieceCount: 4, moves: 4, elapsedMs: 1000, savedAt: 1 })).toBe(
       true,
     );
   });

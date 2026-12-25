@@ -14,7 +14,7 @@ describe("theme picker", () => {
   it("shows a big choice for every theme and starts on Classic", () => {
     render(<ThemePicker themeId="classic" onTheme={() => undefined} />);
 
-    for (const name of ["Classic", "Ocean", "Jungle", "Space", "Farm", "Candy"]) {
+    for (const name of ["Classic", "Ocean", "Jungle", "Space", "Farm", "Candy", "Bayou Marsh", "Sunny Meadow", "Starry Night", "Forest Trail"]) {
       const button = screen.getByRole("button", { name });
       expect(button.querySelector(".theme-swatch")).toBeTruthy();
     }

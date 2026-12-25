@@ -56,8 +56,30 @@ describe("theme choice", () => {
   });
 
   it("offers Classic and five kid themes", () => {
-    expect(THEMES.map((theme) => theme.id)).toEqual(["classic", "ocean", "jungle", "space", "farm", "candy"]);
-    expect(THEMES.map((theme) => theme.name)).toEqual(["Classic", "Ocean", "Jungle", "Space", "Farm", "Candy"]);
+    expect(THEMES.map((theme) => theme.id)).toEqual([
+      "classic",
+      "ocean",
+      "jungle",
+      "space",
+      "farm",
+      "candy",
+      "bayou",
+      "meadow",
+      "night",
+      "trail",
+    ]);
+    expect(THEMES.map((theme) => theme.name)).toEqual([
+      "Classic",
+      "Ocean",
+      "Jungle",
+      "Space",
+      "Farm",
+      "Candy",
+      "Bayou Marsh",
+      "Sunny Meadow",
+      "Starry Night",
+      "Forest Trail",
+    ]);
   });
 });
 

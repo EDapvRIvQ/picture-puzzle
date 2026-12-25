@@ -8,12 +8,12 @@ import { STARTER_GROUPS, STARTERS } from "./starters";
 describe("kid picture themes", () => {
   it("adds original svg scenes for nature, animals, trucks, and the bayou", () => {
     expect(new Set(THEME_PICTURES.map((picture) => picture.theme))).toEqual(
-      new Set(["nature", "animals", "trucks", "bayou"]),
+      new Set(["nature", "animals", "wildlife", "space", "trucks", "bayou"]),
     );
-    for (const theme of ["nature", "animals", "trucks", "bayou"] as const) {
+    for (const theme of ["nature", "animals", "wildlife", "space", "trucks", "bayou"] as const) {
       expect(THEME_PICTURES.filter((picture) => picture.theme === theme).length).toBeGreaterThanOrEqual(2);
     }
-    expect(THEME_PICTURES.length).toBeGreaterThanOrEqual(8);
+    expect(THEME_PICTURES.length).toBeGreaterThanOrEqual(16);
     for (const picture of THEME_PICTURES) {
       expect(isOriginalSvg(picture.svg)).toBe(true);
       expect(picture.name.length).toBeGreaterThan(1);
@@ -32,7 +32,15 @@ describe("kid picture themes", () => {
   it("keeps the first four pictures and groups the new ones in plain words", () => {
     expect(STARTERS.slice(0, 4).map((starter) => starter.name)).toEqual(["Sunny", "Kitty", "Boat", "Rainbow"]);
     expect(new Set(STARTERS.map((starter) => starter.id)).size).toBe(STARTERS.length);
-    expect(STARTER_GROUPS.map((group) => group.title)).toEqual(["Pictures", "Nature", "Animals", "Trucks", "Bayou"]);
+    expect(STARTER_GROUPS.map((group) => group.title)).toEqual([
+      "Pictures",
+      "Nature",
+      "Animals",
+      "Wildlife",
+      "Space",
+      "Trucks",
+      "Bayou",
+    ]);
     expect(STARTER_GROUPS.find((group) => group.id === "bayou")?.blurb.toLowerCase()).toContain("louisiana");
   });
 });

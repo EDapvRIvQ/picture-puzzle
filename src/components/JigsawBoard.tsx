@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import type { JigsawPiece } from "../jigsaw";
 import { playTone } from "../sound";
+import { isNearMiss, shouldSnap } from "../snap";
 import type { JigsawProgress } from "../storage";
 
 type JigsawBoardProps = {
@@ -37,6 +38,7 @@ export function JigsawBoard({ pieces, cols, rows, initial, soundOn, hintToken, o
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [pulseId, setPulseId] = useState<number | null>(null);
   const [hintPieceId, setHintPieceId] = useState<number | null>(null);
+  const [snapId, setSnapId] = useState<number | null>(null);
   const [boardSize, setBoardSize] = useState({ width: 640, height: 420 });
   const frameRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<Drag | null>(null);
@@ -114,6 +116,8 @@ export function JigsawBoard({ pieces, cols, rows, initial, soundOn, hintToken, o
     setDraggingId(null);
     missesRef.current[id] = 0;
     playTone("snap", soundRef.current);
+    setSnapId(id);
+    window.setTimeout(() => setSnapId((current) => (current === id ? null : current)), 280);
     onMoveRef.current();
   };
 
@@ -128,6 +132,7 @@ export function JigsawBoard({ pieces, cols, rows, initial, soundOn, hintToken, o
       if (floater) floater.hidden = true;
       dragRef.current = null;
       setDraggingId(null);
+      document.body.classList.remove("is-dragging-piece");
     };
 
     const showFloater = (drag: Drag, piece: JigsawPiece) => {
@@ -152,6 +157,7 @@ export function JigsawBoard({ pieces, cols, rows, initial, soundOn, hintToken, o
         drag.moved = true;
         showFloater(drag, drag.piece);
         setDraggingId(drag.id);
+        document.body.classList.add("is-dragging-piece");
       }
       event.preventDefault();
       const floater = floaterRef.current;
@@ -177,21 +183,15 @@ export function JigsawBoard({ pieces, cols, rows, initial, soundOn, hintToken, o
         return;
       }
       const rect = slot.getBoundingClientRect();
-      const minSide = Math.min(rect.width, rect.height);
-      const within = (pad: number) =>
-        event.clientX >= rect.left - pad &&
-        event.clientX <= rect.right + pad &&
-        event.clientY >= rect.top - pad &&
-        event.clientY <= rect.bottom + pad;
-      if (within(Math.max(24, minSide * 0.45))) {
+      if (shouldSnap(event.clientX, event.clientY, rect)) {
         placePiece(id);
         return;
       }
       onMoveRef.current();
-      if (within(Math.max(48, minSide))) {
+      if (isNearMiss(event.clientX, event.clientY, rect)) {
         const misses = (missesRef.current[id] ?? 0) + 1;
         missesRef.current[id] = misses;
-        if (misses >= 3) setPulseId(id);
+        if (misses >= 2) setPulseId(id);
       }
     };
 
@@ -208,6 +208,7 @@ export function JigsawBoard({ pieces, cols, rows, initial, soundOn, hintToken, o
   const startDrag = (event: React.PointerEvent<HTMLButtonElement>, piece: JigsawPiece) => {
     if (event.button !== 0 || placedRef.current.includes(piece.id)) return;
     event.preventDefault();
+    event.currentTarget.setPointerCapture(event.pointerId);
     const rect = event.currentTarget.getBoundingClientRect();
     dragRef.current = {
       id: piece.id,
@@ -234,7 +235,7 @@ export function JigsawBoard({ pieces, cols, rows, initial, soundOn, hintToken, o
             const scale = cellW / piece.cellWidth;
             const placedHere = placed.includes(piece.id);
             const chosen = selectedId === piece.id && !placedHere;
-            const slotClass = ["slot", pulseId === piece.id || chosen ? "pulse" : "", chosen ? "chosen" : ""]
+            const slotClass = ["slot", pulseId === piece.id || chosen ? "pulse" : "", chosen ? "chosen" : "", snapId === piece.id ? "snapped" : ""]
               .filter(Boolean)
               .join(" ");
             return (
@@ -276,8 +277,8 @@ export function JigsawBoard({ pieces, cols, rows, initial, soundOn, hintToken, o
           {tray.map((id) => {
             const piece = byId.get(id);
             if (!piece) return null;
-            const displayHeight = 64;
-            const displayWidth = Math.max(48, displayHeight * (piece.canvas.width / piece.canvas.height));
+            const displayHeight = 80;
+            const displayWidth = Math.max(72, displayHeight * (piece.canvas.width / piece.canvas.height));
             const selected = selectedId === id;
             return (
               <button

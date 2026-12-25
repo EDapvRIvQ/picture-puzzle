@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Celebration } from "../components/Celebration";
-import { FunNamePicker } from "../components/FunNamePicker";
 import { JigsawBoard } from "../components/JigsawBoard";
 import { LeaveDialog } from "../components/LeaveDialog";
 import { SlidingBoard } from "../components/SlidingBoard";
@@ -29,7 +28,8 @@ type PlayScreenProps = {
   seed: number;
   resume: SavedGame | null;
   playerName: string;
-  onPlayerName: (name: string) => void;
+  playerId: string | null;
+  playerEmoji: string | null;
   soundOn: boolean;
   onToggleSound: () => void;
   onNewPicture: () => void;
@@ -73,7 +73,8 @@ export function PlayScreen({
   seed,
   resume,
   playerName,
-  onPlayerName,
+  playerId,
+  playerEmoji,
   soundOn,
   onToggleSound,
   onNewPicture,
@@ -234,6 +235,8 @@ export function PlayScreen({
       moves: movesAtWin,
       elapsedMs: elapsedAtWin,
       savedAt: Date.now(),
+      ...(playerId ? { playerId } : {}),
+      ...(playerEmoji ? { emoji: playerEmoji } : {}),
     };
     scoreSave.current = addScore(entry)
       .then(() => {
@@ -321,11 +324,6 @@ export function PlayScreen({
     rememberScoreRef.current(playerName);
   };
 
-  const onName = (value: string) => {
-    onPlayerName(value.slice(0, 24));
-    if (value.trim()) setNamesOpen(false);
-  };
-
   const openScoreboard = () => {
     const game = latestGame.current;
     if (!game) return;
@@ -350,7 +348,7 @@ export function PlayScreen({
 
   const keepScore = () => {
     if (!trimmedName) {
-      setNotice("Pick a fun name to keep this star and these points.");
+      setNotice("Pick an animal friend on the home screen to keep this star and these points.");
       return;
     }
     setSaveRequest((value) => value + 1);
@@ -377,10 +375,10 @@ export function PlayScreen({
             {namesOpen ? null : (
               <button type="button" className="player-chip" onClick={() => setNamesOpen(true)}>
                 <span className="fun-avatar" aria-hidden="true">
-                  {playingAs?.picture ?? "★"}
+                  {playerEmoji ?? playingAs?.picture ?? "★"}
                 </span>
-                <span className="player-chip-name">{playingAs?.name ?? "Pick a fun name"}</span>
-                <span className="chip-action">Change</span>
+                <span className="player-chip-name">{playerName.trim() || playingAs?.name || "Pick an animal friend"}</span>
+                <span className="chip-action">Home</span>
               </button>
             )}
           </div>
@@ -416,7 +414,7 @@ export function PlayScreen({
       ) : null}
       {won || !namesOpen ? null : (
         <div className="player-bar player-bar-open">
-          <FunNamePicker variant="row" name={playerName} onName={onName} />
+          <p className="hint">Pick an animal friend on the home screen so this star can be saved.</p>
         </div>
       )}
       {won ? (
@@ -429,11 +427,10 @@ export function PlayScreen({
           <p>
             {points.toLocaleString()} points · {shownMoves} {shownMoves === 1 ? "move" : "moves"} · {formatClock(shownElapsed)}
           </p>
-          <FunNamePicker variant="row" name={playerName} onName={onName} />
           {scoreId ? (
             <p>Saved for {trimmedName}. Stars and points stay on this computer.</p>
           ) : (
-            <p>Pick a fun name to keep this star and these points.</p>
+            <p>Pick an animal friend on the home screen to keep this star and these points.</p>
           )}
           <div className="win-actions">
             {scoreId ? null : (

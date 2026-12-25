@@ -99,17 +99,17 @@ describe("scores", () => {
   });
 
   it("adds stars and points for the same name across games", () => {
-    const totals = totalsByName([entry("Sam", 400, 1), entry("sam", 900, 2), entry("Ada", 1600, 3)]);
-    expect(totals.map((total) => total.name)).toEqual(["Ada", "sam"]);
-    expect(totals[1]).toEqual({ name: "sam", stars: 2, points: 1300 });
+    const totals = totalsByName([entry("Otter", 400, 1), entry("otter", 900, 2), entry("Turtle", 1600, 3)]);
+    expect(totals.map((total) => total.name)).toEqual(["Turtle", "otter"]);
+    expect(totals[1]).toEqual({ name: "otter", stars: 2, points: 1300 });
     expect(formatClock(65_000)).toBe("1:05");
   });
 
   it("keeps saved stars when an older copy is merged back in", () => {
-    const saved = entry("Sam", 400, 2);
-    const older = entry("Ada", 900, 1);
+    const saved = entry("Otter", 400, 2);
+    const older = entry("Turtle", 900, 1);
     const merged = mergeScoreEntries([saved], [{ ...older, id: "older" }, { ...saved, score: 1 }]);
-    expect(merged.map((score) => score.name)).toEqual(["Sam", "Ada"]);
+    expect(merged.map((score) => score.name)).toEqual(["Otter", "Turtle"]);
     expect(merged[0]?.score).toBe(400);
   });
 

@@ -16,12 +16,12 @@ describe("backup files", () => {
     const parsed = parseBackup({
       version: 1,
       exportedAt: 10,
-      players: [{ id: "fox", nickname: "Pip", emoji: "🦊" }],
+      players: [{ id: "fox", nickname: "Fox", emoji: "🦊" }],
       activePlayerId: "fox",
       scores: [
         {
           id: "score-1",
-          name: "Pip",
+          name: "Fox",
           score: 400,
           kind: "jigsaw",
           pieceCount: 4,
@@ -53,7 +53,7 @@ describe("backup files", () => {
         },
       ],
     });
-    expect(parsed?.players.map((player) => player.nickname)).toEqual(["Pip"]);
+    expect(parsed?.players.map((player) => player.nickname)).toEqual(["Fox"]);
     expect(parsed?.scores.map((score) => score.id)).toEqual(["score-1"]);
     expect(parsed?.puzzles.map((puzzle) => puzzle.id)).toEqual(["sunny"]);
   });

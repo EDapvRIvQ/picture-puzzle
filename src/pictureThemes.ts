@@ -1,4 +1,4 @@
-export type ThemeId = "nature" | "animals" | "trucks" | "bayou";
+export type ThemeId = "nature" | "animals" | "wildlife" | "space" | "trucks" | "bayou";
 
 export type ThemePicture = {
   id: string;
@@ -188,13 +188,154 @@ const heron = scene(`
   <path d="M730 770 L790 770" fill="none" stroke="#f2c14e" stroke-width="6" stroke-linecap="round"/>
 `);
 
+const fox = scene(`
+  <rect width="1200" height="900" fill="#c9ecff"/>
+  <circle cx="180" cy="150" r="70" fill="#ffe56a"/>
+  <rect y="640" width="1200" height="260" fill="#67b15a"/>
+  <ellipse cx="620" cy="560" rx="240" ry="140" fill="#ef7d32"/>
+  <circle cx="860" cy="430" r="110" fill="#ef7d32"/>
+  <path d="M790 360 L760 220 L860 340 Z" fill="#ef7d32"/>
+  <path d="M930 360 L980 220 L900 340 Z" fill="#ef7d32"/>
+  <path d="M800 350 L780 250 L850 340 Z" fill="#fff4e4"/>
+  <path d="M920 350 L950 250 L890 340 Z" fill="#fff4e4"/>
+  <circle cx="830" cy="420" r="14" fill="#2c2118"/>
+  <circle cx="900" cy="420" r="14" fill="#2c2118"/>
+  <ellipse cx="868" cy="470" rx="22" ry="14" fill="#2c2118"/>
+  <path d="M380 560 Q300 500 280 430" fill="none" stroke="#ef7d32" stroke-width="36" stroke-linecap="round"/>
+  <ellipse cx="270" cy="410" rx="48" ry="28" fill="#fff4e4"/>
+`);
+
+const owl = scene(`
+  <rect width="1200" height="900" fill="#1c2444"/>
+  <circle cx="980" cy="140" r="54" fill="#f4f0d0"/>
+  <circle cx="220" cy="180" r="6" fill="#fff4c2"/>
+  <circle cx="340" cy="120" r="4" fill="#fff4c2"/>
+  <circle cx="500" cy="200" r="5" fill="#fff4c2"/>
+  <rect y="700" width="1200" height="200" fill="#2f4a32"/>
+  <rect x="560" y="520" width="80" height="220" fill="#6b4423"/>
+  <ellipse cx="600" cy="430" rx="210" ry="180" fill="#c4a574"/>
+  <circle cx="530" cy="400" r="62" fill="#fffaf3"/>
+  <circle cx="670" cy="400" r="62" fill="#fffaf3"/>
+  <circle cx="530" cy="400" r="22" fill="#2c2118"/>
+  <circle cx="670" cy="400" r="22" fill="#2c2118"/>
+  <path d="M600 450 L572 490 L628 490 Z" fill="#ef7d32"/>
+  <path d="M430 300 L500 250 L470 340 Z" fill="#c4a574"/>
+  <path d="M770 300 L700 250 L730 340 Z" fill="#c4a574"/>
+`);
+
+const otter = scene(`
+  <rect width="1200" height="900" fill="#b9e6ff"/>
+  <rect y="520" width="1200" height="380" fill="#3aa0c8"/>
+  <ellipse cx="280" cy="640" rx="90" ry="28" fill="#6ee7a8"/>
+  <ellipse cx="900" cy="720" rx="110" ry="30" fill="#6ee7a8"/>
+  <ellipse cx="620" cy="540" rx="250" ry="110" fill="#8a5a32"/>
+  <circle cx="860" cy="430" r="90" fill="#8a5a32"/>
+  <circle cx="890" cy="410" r="12" fill="#2c2118"/>
+  <ellipse cx="930" cy="450" rx="28" ry="16" fill="#c4a574"/>
+  <ellipse cx="540" cy="620" rx="50" ry="24" fill="#6b4423"/>
+  <ellipse cx="740" cy="630" rx="50" ry="24" fill="#6b4423"/>
+  <path d="M380 540 Q300 500 260 560" fill="none" stroke="#8a5a32" stroke-width="28" stroke-linecap="round"/>
+`);
+
+const rocket = scene(`
+  <rect width="1200" height="900" fill="#0b1026"/>
+  <circle cx="180" cy="140" r="8" fill="#fff4c2"/>
+  <circle cx="320" cy="220" r="5" fill="#d6e2ff"/>
+  <circle cx="980" cy="160" r="7" fill="#fff4c2"/>
+  <circle cx="860" cy="280" r="4" fill="#d6e2ff"/>
+  <circle cx="1040" cy="420" r="90" fill="#f4f0d0"/>
+  <circle cx="1000" cy="400" r="18" fill="#d9d3b0"/>
+  <path d="M560 180 L680 520 L440 520 Z" fill="#f4f7ff"/>
+  <rect x="500" y="500" width="200" height="180" rx="20" fill="#5cc8ff"/>
+  <circle cx="600" cy="560" r="36" fill="#d9f3ff"/>
+  <path d="M500 640 L440 760 L520 680 Z" fill="#ef7d32"/>
+  <path d="M700 640 L760 760 L680 680 Z" fill="#ef7d32"/>
+  <path d="M560 680 L600 820 L640 680 Z" fill="#ffe56a"/>
+`);
+
+const planet = scene(`
+  <rect width="1200" height="900" fill="#12182e"/>
+  <circle cx="240" cy="180" r="6" fill="#fff4c2"/>
+  <circle cx="900" cy="140" r="5" fill="#d6e2ff"/>
+  <circle cx="1040" cy="300" r="4" fill="#fff4c2"/>
+  <circle cx="600" cy="460" r="210" fill="#7ec8e3"/>
+  <ellipse cx="600" cy="460" rx="320" ry="70" fill="none" stroke="#ffd15c" stroke-width="28"/>
+  <circle cx="520" cy="400" r="36" fill="#5aa8c4"/>
+  <circle cx="680" cy="520" r="28" fill="#5aa8c4"/>
+  <circle cx="180" cy="700" r="48" fill="#c4a574"/>
+`);
+
+const fireTruck = scene(`
+  <rect width="1200" height="900" fill="#c9ecff"/>
+  <circle cx="150" cy="140" r="64" fill="#ffe56a"/>
+  <rect y="690" width="1200" height="210" fill="#8d939c"/>
+  <rect y="760" width="1200" height="18" fill="#f2c14e"/>
+  <rect x="160" y="380" width="620" height="240" rx="24" fill="#e23b3b"/>
+  <rect x="780" y="430" width="240" height="190" rx="24" fill="#c4252a"/>
+  <rect x="820" y="470" width="140" height="70" rx="10" fill="#d9f3ff"/>
+  <rect x="220" y="300" width="280" height="90" rx="12" fill="#f2c14e"/>
+  <circle cx="340" cy="650" r="72" fill="#2c2118"/>
+  <circle cx="340" cy="650" r="28" fill="#fffaf3"/>
+  <circle cx="860" cy="650" r="72" fill="#2c2118"/>
+  <circle cx="860" cy="650" r="28" fill="#fffaf3"/>
+`);
+
+const tractor = scene(`
+  <rect width="1200" height="900" fill="#b9e6ff"/>
+  <circle cx="980" cy="140" r="70" fill="#ffe56a"/>
+  <rect y="640" width="1200" height="260" fill="#67b15a"/>
+  <rect x="280" y="420" width="360" height="180" rx="20" fill="#2f8a45"/>
+  <rect x="620" y="360" width="180" height="160" rx="16" fill="#3e9a55"/>
+  <rect x="660" y="390" width="100" height="70" rx="10" fill="#d9f3ff"/>
+  <circle cx="360" cy="660" r="110" fill="#2c2118"/>
+  <circle cx="360" cy="660" r="46" fill="#f2c14e"/>
+  <circle cx="760" cy="690" r="70" fill="#2c2118"/>
+  <circle cx="760" cy="690" r="28" fill="#f2c14e"/>
+  <rect x="500" y="300" width="28" height="130" fill="#6b4423"/>
+`);
+
+const gator = scene(`
+  <rect width="1200" height="900" fill="#d5efe4"/>
+  <rect y="540" width="1200" height="360" fill="#3e8f86"/>
+  <ellipse cx="260" cy="700" rx="90" ry="28" fill="#6ee7a8"/>
+  <ellipse cx="980" cy="740" rx="80" ry="24" fill="#6ee7a8"/>
+  <ellipse cx="560" cy="560" rx="280" ry="90" fill="#3e8a45"/>
+  <ellipse cx="860" cy="500" rx="140" ry="70" fill="#3e8a45"/>
+  <circle cx="920" cy="470" r="12" fill="#2c2118"/>
+  <path d="M980 500 L1120 530 L980 550 Z" fill="#2f6b32"/>
+  <ellipse cx="420" cy="640" rx="40" ry="22" fill="#2f6b32"/>
+  <ellipse cx="640" cy="650" rx="40" ry="22" fill="#2f6b32"/>
+  <path d="M300 560 Q220 500 180 560" fill="none" stroke="#3e8a45" stroke-width="28" stroke-linecap="round"/>
+`);
+
+const lily = scene(`
+  <rect width="1200" height="900" fill="#c8efe4"/>
+  <rect y="480" width="1200" height="420" fill="#2f8f84"/>
+  <ellipse cx="320" cy="620" rx="140" ry="50" fill="#6ee7a8"/>
+  <ellipse cx="700" cy="700" rx="180" ry="58" fill="#67b15a"/>
+  <ellipse cx="980" cy="600" rx="120" ry="42" fill="#8ed36a"/>
+  <circle cx="700" cy="680" r="22" fill="#ffe56a"/>
+  <circle cx="320" cy="600" r="16" fill="#ff7eb6"/>
+  <path d="M80 480 C100 300 120 300 140 480" fill="#2f8a45"/>
+  <path d="M1080 480 C1100 280 1120 280 1140 480" fill="#3e9a55"/>
+`);
+
 export const THEME_PICTURES: ThemePicture[] = [
   { id: "starter-forest", name: "Forest", theme: "nature", svg: forest },
   { id: "starter-hills", name: "Hills", theme: "nature", svg: hills },
   { id: "starter-duck", name: "Duck", theme: "animals", svg: duck },
   { id: "starter-turtle", name: "Turtle", theme: "animals", svg: turtle },
+  { id: "starter-fox", name: "Fox", theme: "wildlife", svg: fox },
+  { id: "starter-owl", name: "Owl", theme: "wildlife", svg: owl },
+  { id: "starter-otter", name: "Otter", theme: "wildlife", svg: otter },
+  { id: "starter-rocket", name: "Rocket", theme: "space", svg: rocket },
+  { id: "starter-planet", name: "Planet", theme: "space", svg: planet },
   { id: "starter-big-truck", name: "Big truck", theme: "trucks", svg: bigTruck },
   { id: "starter-little-truck", name: "Little truck", theme: "trucks", svg: littleTruck },
+  { id: "starter-fire-truck", name: "Fire truck", theme: "trucks", svg: fireTruck },
+  { id: "starter-tractor", name: "Tractor", theme: "trucks", svg: tractor },
   { id: "starter-cypress", name: "Cypress", theme: "bayou", svg: cypress },
   { id: "starter-heron", name: "Heron", theme: "bayou", svg: heron },
+  { id: "starter-gator", name: "Gator", theme: "bayou", svg: gator },
+  { id: "starter-lily", name: "Lily pads", theme: "bayou", svg: lily },
 ];
