@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
-import { FunNamePicker } from "../components/FunNamePicker";
+import { PlayerSwitcher } from "../components/PlayerSwitcher";
 import { ThemePicker } from "../components/ThemePicker";
 import { funPlayerByName } from "../funNames";
+import { starsForPlayer, formatClock, totalsByName, type PlayerTotal, type ScoreEntry } from "../score";
+import type { Player } from "../players";
 import type { ThemeId } from "../themes";
 import { canPickDirectory } from "../photos";
-import { formatClock, totalsByName, type PlayerTotal } from "../score";
 import { STARTER_GROUPS, STARTERS, starterPreviewUrl, type Starter } from "../starters";
 import { listScores, type LibraryPuzzle, type SavedGame, type SavedPicture } from "../storage";
 
@@ -13,7 +14,10 @@ type HomeScreenProps = {
   pictures: SavedPicture[];
   puzzles: LibraryPuzzle[];
   playerName: string;
-  onPlayerName: (name: string) => void;
+  players: Player[];
+  activePlayerId: string | null;
+  onSelectPlayer: (id: string) => void;
+  onAddPlayer: (presetId: string) => void;
   busy: string | null;
   error: string | null;
   notice: string | null;
@@ -39,7 +43,10 @@ export function HomeScreen({
   pictures,
   puzzles,
   playerName,
-  onPlayerName,
+  players,
+  activePlayerId,
+  onSelectPlayer,
+  onAddPlayer,
   busy,
   error,
   notice,
@@ -62,15 +69,32 @@ export function HomeScreen({
   const folderSupported = canPickDirectory();
   const [folderInput, setFolderInput] = useState<HTMLInputElement | null>(null);
   const [totals, setTotals] = useState<PlayerTotal[]>([]);
+  const [scores, setScores] = useState<ScoreEntry[]>([]);
   const [confirmRemove, setConfirmRemove] = useState<string | null>(null);
   const [confirmForget, setConfirmForget] = useState(false);
+  const active = players.find((player) => player.id === activePlayerId) ?? null;
+  const mineStars = active ? starsForPlayer(scores, active) : null;
   const mine = totals.find((total) => total.name.toLocaleLowerCase() === playerName.trim().toLocaleLowerCase());
-  const otherPuzzles = puzzles.filter((puzzle) => puzzle.id !== saved?.puzzleId);
+  const visibleSaved =
+    saved && (!playerName.trim() || !saved.playerName || saved.playerName.toLocaleLowerCase() === playerName.trim().toLocaleLowerCase())
+      ? saved
+      : null;
+  const otherPuzzles = puzzles.filter((puzzle) => {
+    if (puzzle.id === visibleSaved?.puzzleId) return false;
+    if (!playerName.trim()) return true;
+    return !puzzle.playerName || puzzle.playerName.toLocaleLowerCase() === playerName.trim().toLocaleLowerCase();
+  });
 
   useEffect(() => {
     void listScores()
-      .then((rows) => setTotals(totalsByName(rows)))
-      .catch(() => setTotals([]));
+      .then((rows) => {
+        setTotals(totalsByName(rows));
+        setScores(rows);
+      })
+      .catch(() => {
+        setTotals([]);
+        setScores([]);
+      });
   }, []);
 
   useEffect(() => {
@@ -88,8 +112,14 @@ export function HomeScreen({
       </header>
       <ThemePicker themeId={themeId} onTheme={onTheme} />
       <section className="continue-card home-name">
-        <FunNamePicker name={playerName} onName={onPlayerName} />
-        <p>{mine ? <PlayerLine total={mine} /> : "Finish a puzzle to earn a star and points."}</p>
+        <PlayerSwitcher players={players} activeId={activePlayerId} onSelect={onSelectPlayer} onAdd={onAddPlayer} />
+        <p>
+          {mineStars
+            ? `${active?.emoji ?? ""} ${active?.nickname ?? playerName} has ${mineStars.stars === 1 ? "1 star" : `${mineStars.stars} stars`} and ${mineStars.points.toLocaleString()} points.`
+            : mine
+              ? <PlayerLine total={mine} />
+              : "Finish a puzzle to earn a star and points."}
+        </p>
         <button type="button" className="action" onClick={onScoreboard}>
           Scoreboard
         </button>
@@ -109,13 +139,13 @@ export function HomeScreen({
           {busy}
         </p>
       ) : null}
-      {saved ? (
+      {visibleSaved ? (
         <section className="continue-card">
           <h2>Continue your puzzle</h2>
           <p>
-            {saved.playerName ? `${saved.playerName} · ` : ""}
-            {saved.kind === "jigsaw" ? "Jigsaw" : "Sliding"} · {saved.cols * saved.rows} pieces
-            {saved.won ? " · finished" : " · in progress"}
+            {visibleSaved.playerName ? `${visibleSaved.playerName} · ` : ""}
+            {visibleSaved.kind === "jigsaw" ? "Jigsaw" : "Sliding"} · {visibleSaved.cols * visibleSaved.rows} pieces
+            {visibleSaved.won ? " · finished" : " · in progress"}
           </p>
           <div className="win-actions">
             <button type="button" className="action primary" onClick={onContinue}>

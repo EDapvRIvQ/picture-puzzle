@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { funPlayerByName } from "../funNames";
+import { presetByName } from "../players";
 import { bestRecords, formatClock, totalsByName, type BestRecord, type PlayerTotal, type ScoreEntry } from "../score";
 import { clearScores, listScores } from "../storage";
 
@@ -48,7 +49,7 @@ export function ScoreboardScreen({ onBack, backLabel = "Back" }: ScoreboardScree
         </p>
       ) : null}
       {totals.length === 0 ? (
-        <p className="status-line">Finish a puzzle and pick a fun name to earn a star and points.</p>
+        <p className="status-line">Finish a puzzle as an animal friend to earn a star and points.</p>
       ) : (
         <ol className="score-list">
           {totals.map((total, index) => (
@@ -91,6 +92,17 @@ export function ScoreboardScreen({ onBack, backLabel = "Back" }: ScoreboardScree
 }
 
 function PlayerLabel({ name }: { name: string }) {
+  const animal = presetByName(name);
+  if (animal) {
+    return (
+      <>
+        <span className="score-avatar" aria-hidden="true">
+          {animal.emoji}
+        </span>{" "}
+        {animal.name}
+      </>
+    );
+  }
   const fun = funPlayerByName(name);
   if (!fun) return name;
   return (

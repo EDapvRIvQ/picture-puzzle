@@ -34,7 +34,7 @@ const OLD_PICTURE = "data:image/png;base64,QQ==";
 
 const oldScore = {
   id: "score-before",
-  name: "Ada",
+  name: "Turtle",
   score: 420,
   kind: "jigsaw" as const,
   pieceCount: 6,
@@ -55,7 +55,7 @@ const oldGame = {
   jigsaw: { placed: [0, 2], tray: [1, 3, 4, 5] },
   moves: 5,
   elapsedMs: 9000,
-  playerName: "Ada",
+  playerName: "Turtle",
   savedAt: 1_700_000_000_100,
 };
 
@@ -87,11 +87,11 @@ function put(store: IDBObjectStore, value: unknown, key: IDBValidKey): Promise<v
 
 describe("saves from before this stack", () => {
   it("loads a name, scores, and an in-progress puzzle with its picture from local storage", async () => {
-    localStorage.setItem("picture-puzzle-player", "Ada");
+    localStorage.setItem("picture-puzzle-player", "Turtle");
     localStorage.setItem("picture-puzzle-scores", JSON.stringify([oldScore]));
     localStorage.setItem("picture-puzzle-game", JSON.stringify(oldGame));
 
-    expect(loadPlayerName()).toBe("Ada");
+    expect(loadPlayerName()).toBe("Turtle");
     expect(await listScores()).toEqual([oldScore]);
     const game = await loadGame();
     expect(game?.name).toBe("Camera photo");

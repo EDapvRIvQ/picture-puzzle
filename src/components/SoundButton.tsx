@@ -6,7 +6,7 @@ type SoundButtonProps = {
 export function SoundButton({ on, onToggle }: SoundButtonProps) {
   return (
     <button type="button" className="header-button" aria-pressed={on} aria-label={on ? "Sound on" : "Sound off"} onClick={onToggle}>
-      {on ? "Sound on" : "Sound off"}
+      {on ? "Quiet" : "Hear sound"}
     </button>
   );
 }

@@ -7,11 +7,22 @@ import { pictureBlob, pictureDataUrl, pictureFromBlob, pictureFromDataUrl, type 
 import { createScoreId } from "./score";
 import { drawSamplePicture } from "./sample";
 import { loadStarterPicture } from "./starters";
+import { CropScreen } from "./screens/CropScreen";
 import { GalleryScreen } from "./screens/GalleryScreen";
 import { HomeScreen } from "./screens/HomeScreen";
 import { PlayScreen } from "./screens/PlayScreen";
 import { ScoreboardScreen } from "./screens/ScoreboardScreen";
 import { SetupScreen } from "./screens/SetupScreen";
+import {
+  activePlayer,
+  ANIMAL_PRESETS,
+  loadActivePlayerId,
+  loadPlayers,
+  makePresetPlayer,
+  saveActivePlayerId,
+  savePlayers,
+  type Player,
+} from "./players";
 import {
   BACKUP_OPEN_MESSAGE,
   KID_STORAGE_MESSAGE,
@@ -41,6 +52,7 @@ type Screen =
   | { name: "home" }
   | { name: "scores"; returnGame: SavedGame | null }
   | { name: "gallery"; photos: PhotoFile[]; note: string | null }
+  | { name: "crop"; picture: Picture }
   | { name: "setup"; picture: Picture; pictureId: string | null }
   | {
       name: "play";
@@ -98,8 +110,11 @@ export function App() {
   const [saved, setSaved] = useState<SavedGame | null>(null);
   const [pictures, setPictures] = useState<SavedPicture[]>([]);
   const [puzzles, setPuzzles] = useState<LibraryPuzzle[]>([]);
-  const [playerName, setPlayerName] = useState(loadPlayerName);
+  const [players, setPlayers] = useState<Player[]>(loadPlayers);
+  const [activePlayerId, setActivePlayerId] = useState<string | null>(loadActivePlayerId);
+  const [playerName, setPlayerName] = useState(() => activePlayer(loadPlayers(), loadActivePlayerId())?.nickname ?? loadPlayerName());
   const [themeId, setThemeId] = useState(loadTheme);
+  const currentPlayer = activePlayer(players, activePlayerId);
 
   useEffect(() => {
     try {
@@ -112,6 +127,16 @@ export function App() {
   useEffect(() => {
     savePlayerName(playerName);
   }, [playerName]);
+
+  useEffect(() => {
+    savePlayers(players);
+  }, [players]);
+
+  useEffect(() => {
+    saveActivePlayerId(activePlayerId);
+    const player = activePlayer(players, activePlayerId);
+    if (player) setPlayerName(player.nickname);
+  }, [activePlayerId, players]);
 
   useEffect(() => {
     applyTheme(themeId);
@@ -166,9 +191,7 @@ export function App() {
     setBusy("Opening your picture…");
     try {
       const picture = await pictureFromBlob(file, file.name);
-      setBusy("Saving your picture…");
-      const pictureId = await rememberPicture(picture);
-      setScreen({ name: "setup", picture, pictureId });
+      setScreen({ name: "crop", picture });
     } catch {
       setError("That photo could not be opened. Try a JPEG, PNG, or WebP picture.");
     } finally {
@@ -350,7 +373,9 @@ export function App() {
         .then(() => {
           refreshLibrary();
           refreshSaved();
-          setPlayerName(loadPlayerName());
+          setPlayers(loadPlayers());
+          setActivePlayerId(loadActivePlayerId());
+          setPlayerName(activePlayer(loadPlayers(), loadActivePlayerId())?.nickname ?? loadPlayerName());
           setNotice("The backup is back on this computer.");
         })
         .catch((importError: unknown) => setError(friendlyBackupError(importError)));
@@ -382,7 +407,17 @@ export function App() {
         pictures={pictures}
         puzzles={puzzles}
         playerName={playerName}
-        onPlayerName={setPlayerName}
+        players={players}
+        activePlayerId={currentPlayer?.id ?? null}
+        onSelectPlayer={setActivePlayerId}
+        onAddPlayer={(presetId) => {
+          const preset = ANIMAL_PRESETS.find((item) => item.id === presetId);
+          if (!preset) return;
+          if (players.some((player) => player.nickname === preset.name)) return;
+          const player = makePresetPlayer(preset);
+          setPlayers((current) => [...current, player]);
+          setActivePlayerId(player.id);
+        }}
         busy={busy}
         error={error}
         notice={notice}
@@ -416,6 +451,23 @@ export function App() {
             return;
           }
           setScreen({ name: "home" });
+        }}
+      />
+    );
+  }
+
+  if (screen.name === "crop") {
+    return (
+      <CropScreen
+        picture={screen.picture}
+        busy={busy}
+        onBack={() => setScreen({ name: "home" })}
+        onReady={(picture) => {
+          setBusy("Saving your picture…");
+          void rememberPicture(picture).then((pictureId) => {
+            setBusy(null);
+            setScreen({ name: "setup", picture, pictureId });
+          });
         }}
       />
     );
@@ -466,7 +518,8 @@ export function App() {
         seed={screen.seed}
         resume={screen.resume}
         playerName={playerName}
-        onPlayerName={setPlayerName}
+        playerId={currentPlayer?.id ?? null}
+        playerEmoji={currentPlayer?.emoji ?? null}
         soundOn={soundOn}
         onToggleSound={() => setSoundOn((value) => !value)}
         onNewPicture={() => setScreen({ name: "home" })}

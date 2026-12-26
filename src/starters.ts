@@ -6,7 +6,9 @@ export const STARTER_GROUPS = [
   { id: "pictures", title: "Pictures", blurb: "A sunny day, a kitty, a boat, and a rainbow." },
   { id: "nature", title: "Nature", blurb: "Trees, hills, and sky." },
   { id: "animals", title: "Animals", blurb: "A duck and a turtle." },
-  { id: "trucks", title: "Trucks", blurb: "A big truck and a little truck." },
+  { id: "wildlife", title: "Wildlife", blurb: "A fox, an owl, and an otter." },
+  { id: "space", title: "Space", blurb: "A rocket and a planet." },
+  { id: "trucks", title: "Trucks", blurb: "Trucks, a fire truck, and a tractor." },
   { id: "bayou", title: "Bayou", blurb: "Drawings of a Louisiana bayou." },
 ] as const;
 
@@ -22,7 +24,7 @@ export type Starter = {
 };
 
 const SEEDED_KEY = "picture-puzzle-starters-seeded";
-const SEEDED_VERSION = "2";
+const SEEDED_VERSION = "3";
 const cache = new Map<string, Picture>();
 
 function blank(): { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D } {

@@ -1,6 +1,7 @@
+import { OUTDOOR_THEMES } from "./outdoorThemes";
 import { loadThemeChoice, saveThemeChoice } from "./storage";
 
-export const THEME_IDS = ["classic", "ocean", "jungle", "space", "farm", "candy"] as const;
+export const THEME_IDS = ["classic", "ocean", "jungle", "space", "farm", "candy", "bayou", "meadow", "night", "trail"] as const;
 
 export type ThemeId = (typeof THEME_IDS)[number];
 
@@ -518,7 +519,7 @@ const candy: Theme = {
   `,
 };
 
-export const THEMES: readonly Theme[] = [classic, ocean, jungle, space, farm, candy];
+export const THEMES: readonly Theme[] = [classic, ocean, jungle, space, farm, candy, ...OUTDOOR_THEMES];
 
 export function themeById(id: ThemeId): Theme {
   const theme = THEMES.find((item) => item.id === id);
@@ -596,7 +597,7 @@ function themeBlock(theme: Theme): string {
   const prefix = `html[data-theme="${theme.id}"]`;
   const motion = theme.freezePage ? "animation: none;" : "";
   return `
-    ${prefix} { color-scheme: ${theme.id === "space" ? "dark" : "light"}; }
+    ${prefix} { color-scheme: ${theme.id === "space" || theme.id === "night" ? "dark" : "light"}; }
     ${prefix} body {
       background: ${theme.page};
       background-size: ${theme.pageSize};
